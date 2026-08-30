@@ -1,0 +1,22 @@
+# Codeforces scraper
+codeforces-scraper/vendor/
+codeforces-scraper/.venv/
+codeforces-scraper/__pycache__/
+codeforces-scraper/**/*.pyc
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env
+.env.*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/

@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""CLI: fetch and print a Codeforces problem statement from its URL."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "vendor"))
+sys.path.insert(0, str(ROOT))
+
+try:
+    from cf_scraper import fetch_problem, parse_problem_url
+except ModuleNotFoundError as exc:
+    if exc.name in {"_cffi_backend", "curl_cffi", "bs4"}:
+        print(
+            "Missing dependencies. Run the installer first:\n"
+            f"  bash {ROOT / 'install.sh'}",
+            file=sys.stderr,
+        )
+        raise SystemExit(1) from exc
+    raise
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Fetch a Codeforces problem statement and print it as "
+            "LaTeX-structured text for LLM consumption."
+        )
+    )
+    parser.add_argument(
+        "url",
+        help=(
+            "Problem URL, e.g. "
+            "https://codeforces.com/problemset/problem/4/A"
+        ),
+    )
+    parser.add_argument(
+        "--validate-only",
+        action="store_true",
+        help="Only validate the URL without downloading the page.",
+    )
+    args = parser.parse_args()
+
+    try:
+        if args.validate_only:
+            kind, contest_id, index = parse_problem_url(args.url)
+            print(f"OK: {kind} {contest_id}/{index}")
+            return 0
+
+        problem = fetch_problem(args.url)
+        print(problem.format())
+        return 0
+    except Exception as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
