@@ -19,7 +19,19 @@ At evaluation, the agent can:
 - Say that the solution is right, but is lacking information. And tell exactly at which part of the solution is the gap at.
 - Ask for implementation details, if the code implementation of a part of the problem is not trivial, the agent will ask for the user at natural language how would the user approach the code writing.
 
+## Codeforces scraper
+
+Problem statements can be fetched from Codeforces as LaTeX-structured text for LLM use. See [`codeforces-scraper/README.md`](codeforces-scraper/README.md).
+
+Quick start:
+
+```bash
+cd codeforces-scraper
+bash install.sh
+cf-problem "https://codeforces.com/problemset/problem/4/A"
+```
+
 ## other features (to-do)
-- Fetch the problem text, solution, rating and tags directly from the provider.
+- Fetch solution, rating and tags directly from the provider.
 - Create training contests based on rating level.
 - Track the questions that the user "solved". Since the user is not writing the code nor submiting to the remote judge, the tracking of problems will not be there, the agent could be able to store the information at a remote/local storage.
