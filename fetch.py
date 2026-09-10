@@ -17,4 +17,9 @@ def find_questions_by_rating(lowerbound, upperbound, n_questions=5):
                 return bag
     return bag
 
-print(find_questions_by_rating(2000, 3000))
+def print_bag(bag):
+    for problem in bag:
+        #url = 'https://codeforces.com/problemset/problem/' + problem['contestId'] + '/' + problem['index']
+        print(str(problem['contestId']) + problem['index'] + ' - ' + problem['name'] + ' rating: ' + str(problem['rating']))
+
+print_bag(find_questions_by_rating(1000, 1200))
