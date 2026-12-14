@@ -1,12 +1,15 @@
 import json
 import random
-with open("questions.json", "r") as f:
-    text = f.read()
-    y = json.loads(text)
-    problems = y['result']['problems']
-    random.shuffle(problems)
+from pathlib import Path
+
+
+def load_problemset():
+    path = Path(__file__).with_name("questions.json")
+    return json.loads(path.read_text(encoding="utf-8"))["result"]
 
 def find_questions_by_rating(lowerbound, upperbound, n_questions=5):
+    problems = load_problemset()["problems"]
+    random.shuffle(problems)
     bag = []
     for question in problems:
         if 'rating' not in question.keys():
@@ -22,4 +25,5 @@ def print_bag(bag):
         #url = 'https://codeforces.com/problemset/problem/' + problem['contestId'] + '/' + problem['index']
         print(str(problem['contestId']) + problem['index'] + ' - ' + problem['name'] + ' rating: ' + str(problem['rating']))
 
-print_bag(find_questions_by_rating(1000, 1200))
+if __name__ == "__main__":
+    print_bag(find_questions_by_rating(1000, 1200))
