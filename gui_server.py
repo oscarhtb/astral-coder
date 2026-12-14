@@ -205,22 +205,27 @@ class PracticeRoom(BaseHTTPRequestHandler):
         return {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     def log_request(self, code="-", size="-"):
-        if getattr(self, "path", "").split("?", 1)[0] == "/auth/callback":
-            self.log_message('"%s /auth/callback %s" %s %s', self.command, self.request_version, code, size)
+        path = getattr(self, "path", "").split("?", 1)[0]
+        if path == "/auth/callback" or path.startswith("/auth/start/"):
+            route = "/auth/callback" if path == "/auth/callback" else "/auth/start"
+            self.log_message('"%s %s %s" %s %s', self.command, route, self.request_version, code, size)
         else:
             super().log_request(code, size)
 
     def chatgpt_error(self, exc):
         self.respond(exc.status, {"error": str(exc), "code": exc.code, "request_id": exc.request_id})
 
-    def chatgpt_callback(self, url):
-        accepted = CHATGPT.callback(parse_qs(url.query, keep_blank_values=True))
+    def redirect(self, location):
         self.send_response(HTTPStatus.SEE_OTHER)
-        self.send_header("Location", "/auth/result" if accepted else "/auth/result?expired=1")
+        self.send_header("Location", location)
         self.send_header("Content-Length", "0")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
+
+    def chatgpt_callback(self, url):
+        accepted = CHATGPT.callback(parse_qs(url.query, keep_blank_values=True))
+        self.redirect("/auth/result" if accepted else "/auth/result?expired=1")
 
     def chatgpt_result(self, expired):
         state = CHATGPT.status()
@@ -249,6 +254,9 @@ class PracticeRoom(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         params = {key: values[-1] for key, values in parse_qs(url.query).items()}
         try:
+            if url.path.startswith("/auth/start/"):
+                self.redirect(CHATGPT.authorize_url(url.path.removeprefix("/auth/start/")) or "/auth/result?expired=1")
+                return
             if url.path == "/auth/callback":
                 self.chatgpt_callback(url)
                 return
@@ -308,15 +316,11 @@ class PracticeRoom(BaseHTTPRequestHandler):
             elif self.path == "/api/coach/settings":
                 payload = COACH.configure(body)
             elif self.path == "/api/chatgpt/sign-in":
-                url = CHATGPT.start(self.server.server_port, body.get("account", ""),
-                                    new_account=body.get("new_account") is True)
-                try:
-                    launched = webbrowser.open(url, new=2)
-                except (OSError, webbrowser.Error):
-                    launched = False
-                if not launched:
-                    CHATGPT.sign_in_failed("Couldn’t open the system browser. Check your default browser.")
+                CHATGPT.start(self.server.server_port, body.get("account", ""),
+                              new_account=body.get("new_account") is True)
                 payload = CHATGPT.status()
+            elif self.path == "/api/chatgpt/cancel":
+                payload = CHATGPT.cancel(body.get("attempt", ""))
             elif self.path == "/api/chatgpt/select":
                 payload = CHATGPT.select(body["account"])
             elif self.path == "/api/chatgpt/sign-out":

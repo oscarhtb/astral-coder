@@ -460,7 +460,8 @@ async function loadChatGPT() {
     const session = await request("/api/chatgpt");
     if (!current()) return;
     state.chatgpt = session;
-    const pending = ["waiting", "exchanging"].includes(session.sign_in.phase);
+    const waiting = session.sign_in.phase === "waiting";
+    const pending = waiting || session.sign_in.phase === "exchanging";
     const account = session.accounts.find((item) => item.id === session.selected);
     const accountPicker = $("chatgpt-account");
     accountPicker.replaceChildren(...session.accounts.map((item) => new Option(item.label, item.id)));
@@ -468,10 +469,17 @@ async function loadChatGPT() {
     $("chatgpt-account-field").hidden = !session.accounts.length;
     accountPicker.disabled = pending;
     $("chatgpt-sign-in").disabled = pending;
+    $("chatgpt-sign-in").hidden = pending;
+    const signInLink = $("chatgpt-open-sign-in");
+    signInLink.hidden = !waiting;
+    $("chatgpt-cancel").hidden = !waiting;
+    if (waiting) signInLink.href = chatgptSignInPath(session.sign_in.attempt);
+    else signInLink.removeAttribute("href");
     $("chatgpt-add-account").hidden = pending || !session.accounts.length;
     $("chatgpt-sign-out").hidden = pending || !account?.signed_in;
     $("chatgpt-model-field").hidden = pending || !session.ready;
-    $("chatgpt-status").textContent = pending ? "Finish signing in and allowing plan usage in your browser." :
+    $("chatgpt-status").textContent = waiting ? "Complete sign-in in the OpenAI tab. If you closed it, reopen it here." :
+      pending ? "Finishing your ChatGPT sign-in…" :
       session.sign_in.message || (session.ready ? "Using ChatGPT plan. Choose a model for the coach." :
         account?.signed_in ? "Continue with ChatGPT to allow plan usage for this account." : "");
     if (pending) {
@@ -501,8 +509,17 @@ async function loadChatGPT() {
   }
 }
 
+function chatgptSignInPath(attempt) {
+  return `/auth/start/${encodeURIComponent(attempt)}`;
+}
+
 async function chatgptAction(action, body = {}) {
   if (state.chatgptBusy) return;
+  let signInTab = null;
+  if (action === "sign-in") {
+    signInTab = window.open("about:blank", "_blank");
+    if (signInTab) signInTab.opener = null;
+  }
   state.chatgptBusy = true;
   clearTimeout(state.chatgptPoll);
   state.chatgptRequest++;
@@ -512,6 +529,10 @@ async function chatgptAction(action, body = {}) {
   $("coach-dialog-error").textContent = "";
   try {
     const result = await request(`/api/chatgpt/${action}`, body);
+    if (signInTab && result.sign_in.attempt) {
+      if (!signInTab.closed) signInTab.location.replace(new URL(chatgptSignInPath(result.sign_in.attempt), location.href));
+      signInTab = null;
+    }
     if (result.warning) $("coach-dialog-error").textContent = result.warning;
     if (state.coach?.provider === "chatgpt") {
       state.coach = await request("/api/coach");
@@ -523,6 +544,7 @@ async function chatgptAction(action, body = {}) {
     $("coach-dialog-error").textContent = error.message;
     $("chatgpt-sign-in").disabled = false;
   } finally {
+    if (signInTab && !signInTab.closed) signInTab.close();
     state.chatgptBusy = false;
   }
 }
@@ -727,6 +749,8 @@ $("refresh-models").addEventListener("click", loadOllamaModels);
 $("chatgpt-sign-in").addEventListener("click", () =>
   chatgptAction("sign-in", { account: state.chatgpt?.selected || "" }));
 $("chatgpt-add-account").addEventListener("click", () => chatgptAction("sign-in", { new_account: true }));
+$("chatgpt-cancel").addEventListener("click", () =>
+  chatgptAction("cancel", { attempt: state.chatgpt?.sign_in.attempt || "" }));
 $("chatgpt-sign-out").addEventListener("click", () => chatgptAction("sign-out"));
 $("chatgpt-account").addEventListener("change", () =>
   chatgptAction("select", { account: $("chatgpt-account").value }));

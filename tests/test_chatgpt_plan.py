@@ -34,7 +34,23 @@ class ChatGPTPlanTests(unittest.TestCase):
         self.addCleanup(verifier.stop)
 
     def begin(self, port=8765, client=""):
-        return {key: values[0] for key, values in parse_qs(urlsplit(self.plan.start(port, client)).query).items()}
+        attempt = self.plan.start(port, client)
+        return {key: values[0] for key, values in parse_qs(urlsplit(self.plan.authorize_url(attempt)).query).items()}
+
+    def test_sign_in_can_be_reopened_or_canceled_without_using_stale_attempts(self):
+        old = self.plan.start(8765)
+        url = self.plan.authorize_url(old)
+        self.assertEqual(self.plan.authorize_url(old), url)
+        self.assertNotIn(url, json.dumps(self.plan.status()))
+        current = self.plan.start(8765)
+        self.assertIsNone(self.plan.authorize_url(old))
+        self.assertEqual(self.plan.cancel(old)["sign_in"]["attempt"], current)
+        state = parse_qs(urlsplit(self.plan.authorize_url(current)).query)["state"][0]
+        self.assertEqual(self.plan.cancel(current)["sign_in"]["phase"], "idle")
+        self.assertIsNone(self.plan.authorize_url(current))
+        with patch("chatgpt_plan.oauth_form") as exchange:
+            self.assertFalse(self.plan.callback({"state": [state], "code": ["abandoned"]}))
+            exchange.assert_not_called()
 
     def tokens(self, request, client="oaiapp_test", *, subject="account-1", scope=PLAN_SCOPE):
         claims = {"iss": ISSUER, "aud": client, "sub": subject, "nonce": request["nonce"],

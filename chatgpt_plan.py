@@ -210,9 +210,7 @@ class ChatGPTPlan:
 
     def status(self):
         with self.lock:
-            if self.pending and time.monotonic() >= self.pending["deadline"]:
-                self.pending = None
-                self.sign_in = {"phase": "error", "message": "Sign-in timed out. Continue with ChatGPT again."}
+            self._expire_attempt()
             sign_in = self.sign_in.copy()
         with self.storage() as state:
             selected = state["selected"]
@@ -221,6 +219,11 @@ class ChatGPTPlan:
                         for index, (key, account) in enumerate(state["accounts"].items(), start=1)]
         return {"accounts": accounts, "selected": selected, "sign_in": sign_in,
                 "ready": any(item["id"] == selected and item["sharing"] for item in accounts)}
+
+    def _expire_attempt(self):
+        if self.pending and time.monotonic() >= self.pending["deadline"]:
+            self.pending = None
+            self.sign_in = {"phase": "error", "message": "Sign-in timed out. Continue with ChatGPT again."}
 
     def start(self, port, profile_id="", *, new_account=False):
         signing_keys()
@@ -235,7 +238,9 @@ class ChatGPTPlan:
                     state["host"] = f"urn:uuid:{uuid4()}"
                 host = state["host"]
                 client_id = profile_id or ("" if new_account else state.get("unverified_client", ""))
-            pending = {"client": client_id, "state": secrets.token_urlsafe(32), "nonce": secrets.token_urlsafe(32),
+            attempt = secrets.token_urlsafe(24)
+            pending = {"attempt": attempt, "client": client_id, "state": secrets.token_urlsafe(32),
+                       "nonce": secrets.token_urlsafe(32),
                        "verifier": secrets.token_urlsafe(64), "redirect": f"http://127.0.0.1:{port}/auth/callback",
                        "deadline": time.monotonic() + 600, "subject": account.get("subject")}
             query = {
@@ -251,9 +256,25 @@ class ChatGPTPlan:
                 query["prompt"] = "consent"
             if account.get("id_token"):
                 query["id_token_hint"] = account["id_token"]
+            pending["authorize_url"] = f"{AUTHORIZE}?{urlencode(query)}"
             self.pending = pending
-            self.sign_in = {"phase": "waiting", "message": ""}
-            return f"{AUTHORIZE}?{urlencode(query)}"
+            self.sign_in = {"phase": "waiting", "message": "", "attempt": attempt}
+            return attempt
+
+    def authorize_url(self, attempt):
+        with self.lock:
+            self._expire_attempt()
+            if self.pending and attempt == self.pending["attempt"]:
+                return self.pending["authorize_url"]
+            return None
+
+    def cancel(self, attempt):
+        with self.lock:
+            self._expire_attempt()
+            if self.pending and attempt == self.pending["attempt"]:
+                self.pending = None
+                self.sign_in = {"phase": "idle", "message": ""}
+        return self.status()
 
     def sign_in_failed(self, message):
         with self.lock:
