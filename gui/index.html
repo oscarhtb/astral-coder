@@ -19,7 +19,7 @@
         <span class="solved-icon" aria-hidden="true">✓</span> <span id="solved-count">0</span> solved
       </button>
       <button class="button coach-status" id="coach-status" type="button">
-        <span class="status-dot" aria-hidden="true"></span><span id="coach-label">Coach setup</span>
+        <span class="status-dot" aria-hidden="true"></span><span id="coach-label">Connect a model</span>
       </button>
     </div>
   </header>
@@ -106,25 +106,27 @@
           <div class="coach-heading">
             <span class="coach-icon" aria-hidden="true">✦</span>
             <div>
-              <h2 id="approach-title">Your approach</h2>
-              <p>Walk through your reasoning in plain language.</p>
+              <h2 id="approach-title">Astral coach</h2>
+              <p>Talk through your approach or ask a question.</p>
             </div>
+            <button class="button chat-model" id="chat-model" type="button">Model setup</button>
           </div>
+          <div id="chat-thread" class="chat-thread" role="log" aria-label="Coach conversation" tabindex="0"></div>
+          <p id="chat-error" class="chat-error" role="status" hidden></p>
           <form id="review-form">
-            <label class="sr-only" for="approach">Describe your approach</label>
+            <label class="sr-only" for="approach">Message the coach</label>
             <div class="editor">
-              <textarea id="approach" rows="6" maxlength="6000" placeholder="I would start by…" aria-describedby="approach-help"></textarea>
-              <div class="editor-footer"><span id="approach-help">Draft saved in this browser</span><span id="character-count">0 / 6000</span></div>
-            </div>
-            <div class="review-row">
-              <button type="submit" class="button primary review" id="review"><span class="review-spark" aria-hidden="true">✦</span> Review approach <span class="review-arrow" aria-hidden="true">↗</span></button>
+              <textarea id="approach" rows="3" maxlength="6000" placeholder="Message the coach…" aria-describedby="approach-help"></textarea>
+              <div class="editor-footer">
+                <span id="approach-help">Enter to send · Shift+Enter for a new line</span>
+                <button type="submit" class="button primary send-button" id="review">Send <span aria-hidden="true">↑</span></button>
+              </div>
             </div>
           </form>
           <div class="coach-tools">
             <button class="button" id="hint" type="button"><span class="hint-icon" aria-hidden="true">✧</span> Get a hint</button>
             <button class="button" id="solution" type="button"><span class="code-icon" aria-hidden="true">&lt;/&gt;</span> Show solution</button>
           </div>
-          <div id="feedback" class="feedback" aria-live="polite" hidden></div>
         </section>
       </div>
       <p id="workspace-status" class="workspace-status" role="status"></p>
@@ -160,17 +162,43 @@
 
   <dialog id="coach-dialog" aria-labelledby="coach-dialog-title">
     <div class="dialog-heading">
-      <h2 id="coach-dialog-title">Coach setup</h2>
+      <h2 id="coach-dialog-title">Connect a model</h2>
       <form method="dialog"><button class="button close" aria-label="Close">×</button></form>
     </div>
     <p id="coach-dialog-status"></p>
-    <p>For in-app feedback, set <code>OPENAI_API_KEY</code> or <code>ASTRAL_OLLAMA_MODEL</code> before starting the server.</p>
-    <div id="copy-coach-row" hidden>
-      <p>Or copy this problem and request to the assistant you already use.</p>
-      <button class="button primary" id="copy-coach" type="button">Copy coach request</button>
+    <form id="coach-form" method="dialog">
+      <label class="field">Provider
+        <select id="coach-provider">
+          <option value="ollama">Ollama · on this computer</option>
+          <option value="openai">OpenAI · API key</option>
+        </select>
+      </label>
+      <div id="ollama-settings">
+        <label class="field">Installed Ollama model
+          <select id="ollama-model"></select>
+        </label>
+        <button class="button refresh-models" id="refresh-models" type="button">Refresh model list</button>
+        <p id="ollama-model-status" class="model-note" role="status"></p>
+        <p id="ollama-install" hidden><a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">Get Ollama ↗</a></p>
+      </div>
+      <div id="openai-settings" hidden>
+        <label class="field">OpenAI model ID
+          <input id="openai-model" maxlength="150" autocomplete="off">
+        </label>
+        <label class="field">OpenAI API key
+          <input id="openai-key" type="password" maxlength="500" autocomplete="off" placeholder="sk-…">
+        </label>
+        <p>Your key is kept in memory until the app server restarts. OpenAI receives your messages and the problem statement when you send a message. <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">Get an API key ↗</a></p>
+      </div>
+      <p id="coach-dialog-error" class="dialog-error" role="status"></p>
+      <button class="button primary" id="connect-coach" type="submit">Connect model</button>
+    </form>
+    <details id="copy-coach-row" class="copy-coach-row" hidden>
+      <summary>Use another assistant</summary>
+      <button class="button" id="copy-coach" type="button">Copy coach request</button>
       <textarea id="copy-fallback" aria-label="Coach request to copy" rows="7" readonly hidden></textarea>
-    </div>
-    <p id="coach-dialog-error" class="dialog-error" role="status"></p>
+      <p id="copy-coach-status" class="dialog-error" role="status"></p>
+    </details>
   </dialog>
 
   <dialog id="solution-dialog" aria-labelledby="solution-title">

@@ -172,7 +172,7 @@ code, kbd, pre { font-family: var(--mono); }
 .statement-tabs button:disabled { cursor: default; opacity: .42; }
 .problem-content { padding: 17px 22px 18px; min-height: 223px; }
 .statement-body { font-size: 14px; line-height: 1.65; color: #dfdce6; overflow-wrap: anywhere; }
-.statement-body p, .feedback p { white-space: pre-line; }
+.statement-body p, .chat-message p { white-space: pre-line; }
 .statement-body p + p { margin-top: 11px; }
 .statement-body h3 { font-size: 13px; margin: 16px 0 3px; color: var(--text); }
 .statement-body code { color: #fac0ad; font-size: .93em; background: #2b252e; border-radius: 3px; padding: 1px 3px; }
@@ -189,34 +189,44 @@ code, kbd, pre { font-family: var(--mono); }
 .example-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .example-grid div { background: var(--field); border-radius: 7px; border: 1px solid var(--line); overflow: hidden; }
 .example-grid span { display: block; color: var(--muted); padding: 8px 10px; font-size: 11px; border-bottom: 1px solid var(--line); }
-.example-grid pre, .feedback pre { margin: 0; padding: 10px; font-size: 12px; overflow: auto; }
+.example-grid pre, .chat-message pre { margin: 0; padding: 10px; font-size: 12px; overflow: auto; }
 
 .approach-card { padding: 20px 20px 18px; }
-.coach-heading { display: flex; align-items: center; gap: 11px; margin-bottom: 17px; }
+.coach-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 15px; }
+.coach-heading div { flex: 1; min-width: 145px; }
 .coach-heading h2 { font-size: 19px; line-height: 1.2; letter-spacing: -.4px; }
 .coach-heading p { margin-top: 4px; }
 .coach-icon { flex: 0 0 36px; height: 36px; border-radius: 9px; font-size: 21px; color: var(--accent); background: var(--accent-bg); border: 1px solid #563837; }
+.chat-model { min-height: 29px; justify-content: start; max-width: 100%; padding-inline: 8px; font: 11px var(--mono); border-color: var(--strong-line); color: var(--accent); }
+.chat-model span { overflow: hidden; text-overflow: ellipsis; }
+.chat-thread {
+  display: flex; flex-direction: column; gap: 10px; padding: 12px; min-height: 116px; max-height: 365px;
+  margin-bottom: 12px; overflow-y: auto; background: var(--field); border-radius: 9px; border: 1px solid var(--line);
+}
+.chat-message {
+  align-self: flex-start; max-width: min(92%, 500px); padding: 8px 10px; border: 1px solid var(--line);
+  border-radius: 9px 9px 9px 3px; color: #e3dfeb; background: #21212b; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere;
+}
+.chat-message.user { align-self: flex-end; background: #312528; border-color: #573834; border-radius: 9px 9px 3px 9px; }
+.chat-message h3 { color: var(--accent); font-size: 12px; margin-bottom: 3px; }
+.chat-message h4 { color: var(--text); margin: 5px 0 0; font-size: 13px; }
+.chat-message p + p, .chat-message pre, .chat-message button { margin-top: 6px; }
+.chat-message pre { background: var(--field); border: 1px solid var(--line); border-radius: 6px; }
+.chat-message code { color: #fac0ad; }
+.chat-error { margin-bottom: 11px; padding: 7px 9px; border-radius: 6px; background: var(--accent-bg); color: var(--accent); font-size: 12px; line-height: 1.4; }
 .editor { border: 1px solid var(--strong-line); border-radius: 9px; background: var(--field); }
 .editor:focus-within { border-color: var(--accent); }
-.editor textarea { display: block; width: 100%; min-height: 155px; border: 0; outline: none; resize: vertical; background: transparent; padding: 12px 13px; line-height: 1.6; }
+.editor textarea { display: block; width: 100%; min-height: 82px; border: 0; outline: none; resize: vertical; background: transparent; padding: 12px 13px; line-height: 1.6; }
 .editor textarea:focus-visible { outline: 0; }
-.editor-footer { display: flex; justify-content: space-between; gap: 6px; border-top: 1px solid var(--line); padding: 8px 12px; font-size: 11px; color: var(--quiet); }
-#character-count { font-family: var(--mono); white-space: nowrap; }
-.review-row { margin-top: 12px; }
+.editor-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 7px 8px 7px 12px; font-size: 11px; color: var(--quiet); }
 .primary { min-height: 39px; color: #251715; background: var(--accent); border-color: var(--accent); font-weight: 750; }
 .primary:hover:not(:disabled) { background: #ffb79f; border-color: #ffb79f; }
-.review { width: 100%; position: relative; }
-.review-spark { font-size: 15px; }
-.review-arrow { position: absolute; right: 13px; color: #5c312a; }
+.send-button { min-height: 32px; padding-inline: 11px; font-size: 12px; }
+.send-button span { font-size: 14px; }
 .coach-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 .coach-tools button { font-size: 12px; background: transparent; }
 .hint-icon, .code-icon { color: var(--accent); font-size: 16px; line-height: 1; }
 .code-icon { font: 12px var(--mono); }
-.feedback { border-top: 1px solid var(--line); margin-top: 17px; padding-top: 14px; color: #e3dfeb; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
-.feedback h3 { color: var(--accent); font-size: 14px; }
-.feedback p, .feedback pre { margin-top: 8px; }
-.feedback pre { background: var(--field); border: 1px solid var(--line); border-radius: 6px; }
-.feedback button { margin-top: 10px; }
 .workspace-status { margin-top: 13px; color: var(--muted); font-size: 12px; }
 
 dialog { width: min(480px, calc(100% - 24px)); max-height: 90vh; padding: 20px; border: 1px solid var(--strong-line); border-radius: 12px; color: var(--text); background: var(--card); box-shadow: 0 18px 80px #000a; }
@@ -226,13 +236,19 @@ dialog::backdrop { background: #0a080cba; }
 .close { width: 30px; min-height: 30px; padding: 0; font-size: 19px; }
 dialog p { color: var(--muted); font-size: 13px; line-height: 1.5; margin-bottom: 11px; }
 .field { display: block; margin-bottom: 12px; font-size: 13px; }
-.field input, .field textarea, #copy-fallback {
+.field input, .field textarea, .field select, #copy-fallback {
   display: block; width: 100%; padding: 9px 10px; margin-top: 6px; background: var(--field);
   border: 1px solid var(--strong-line); border-radius: 6px; font-size: 13px; resize: vertical;
 }
 dialog .dialog-error { color: var(--accent); margin: 8px 0; }
 .dialog-error:empty { display: none; }
 dialog code { color: var(--accent); overflow-wrap: anywhere; }
+dialog a { color: var(--accent); text-decoration: underline; }
+.model-note { margin: 8px 0 12px; }
+.refresh-models { min-height: 30px; font-size: 12px; }
+.copy-coach-row { margin-top: 14px; color: var(--muted); font-size: 12px; }
+.copy-coach-row summary { cursor: pointer; }
+.copy-coach-row button { margin-top: 8px; min-height: 30px; font-size: 12px; }
 
 @media (max-width: 1050px) {
   .layout { grid-template-columns: 249px minmax(0, 1fr); }

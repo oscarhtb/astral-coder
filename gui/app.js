@@ -5,8 +5,8 @@ const number = new Intl.NumberFormat("en-US");
 const state = {
   list: null, page: 1, view: "all", listRequest: 0, problemRequest: 0,
   problem: null, solved: new Set(), solvedRevision: 0,
-  coach: null, tab: "statement", pendingAction: null,
-  reviews: new Map(), reviewing: new Set(), saving: false,
+  coach: null, tab: "statement", pendingAction: null, modelRequest: 0, connecting: false,
+  chats: new Map(), sending: new Map(), chatErrors: new Map(), saving: false,
 };
 
 function element(tag, className, text) {
@@ -253,7 +253,7 @@ function renderProblem() {
     row.setAttribute("aria-current", String(row.dataset.problem === problem.id));
   }
   renderDraft();
-  renderFeedback();
+  renderChat();
 }
 
 function renderTab() {
@@ -266,10 +266,9 @@ function renderTab() {
 
 function renderDraft() {
   $("approach").setCustomValidity("");
-  $("character-count").textContent = `${$("approach").value.length} / 6000`;
-  const working = state.reviewing.has(state.problem?.id);
+  const working = state.sending.has(state.problem?.id);
   const hasStatement = Boolean(state.problem?.statement);
-  $("review").disabled = !hasStatement || working;
+  $("review").disabled = !hasStatement || working || !$("approach").value.trim();
   $("hint").disabled = !hasStatement || working;
   $("solution").disabled = !hasStatement || working;
 }
@@ -301,49 +300,147 @@ function openPaste() {
   $("paste-dialog").showModal();
 }
 
-function renderFeedback() {
-  const id = state.problem?.id;
-  const response = state.reviews.get(id);
-  const display = $("feedback");
-  display.replaceChildren();
-  display.hidden = !response && !state.reviewing.has(id);
-  if (state.reviewing.has(id)) {
-    display.append(element("p", "", "The coach is working on your request…"));
-    return;
+function turnsFor(id) {
+  if (!state.chats.has(id)) {
+    let turns = [];
+    try {
+      const saved = JSON.parse(readLocal("chat", id) || "[]");
+      if (Array.isArray(saved)) turns = saved;
+    } catch {
+      // A broken browser entry should not prevent a new conversation.
+    }
+    state.chats.set(id, turns);
   }
-  if (!response) return;
-  if (response.error) {
-    display.append(element("h3", "", "Coach unavailable"), element("p", "", response.error));
-    display.append(textButton("Open coach setup", () => openCoach(response.action, response.approach)));
-    return;
+  return state.chats.get(id);
+}
+
+function chatBubble(role, text, explain = false) {
+  const bubble = element("article", `chat-message ${role}`);
+  bubble.append(element("h3", "", role === "user" ? "You" : "Astral coach"));
+  if (role === "user") {
+    bubble.append(element("p", "", text));
+    return bubble;
   }
-  const [first, ...rest] = response.answer.split("\n");
+  const [first, ...rest] = text.split("\n");
   const stance = first.trim().replace(/^[#*\s]+|[*:.\s]+$/g, "");
-  const isReview = ["review", "explain"].includes(response.action);
   const namedStance = /^(Correct & Complete|Correct but Incomplete|Wrong|Implementation Check)$/i.test(stance);
-  const label = { hint: "Hint", solution: "Solution", review: "Coach feedback", explain: "Coach feedback" };
-  display.append(element("h3", "", isReview && namedStance ? stance : label[response.action]));
-  const text = isReview && namedStance ? rest.join("\n") : response.answer;
-  for (const [index, part] of text.split(/```[^\n]*\n([\s\S]*?)```/g).entries()) {
-    if (index % 2) display.append(element("pre", "", part.trimEnd()));
-    else addParagraphs(display, part.replace(/^#{1,4}\s+|\*\*/gm, ""));
+  if (namedStance) bubble.append(element("h4", "", stance));
+  const content = namedStance ? rest.join("\n") : text;
+  for (const [index, part] of content.split(/```[^\n]*\n([\s\S]*?)```/g).entries()) {
+    if (index % 2) bubble.append(element("pre", "", part.trimEnd()));
+    else addParagraphs(bubble, part.replace(/^#{1,4}\s+|\*\*/gm, ""));
   }
-  if (/^wrong$/i.test(stance) && response.action === "review") {
-    display.append(textButton("Explain why", () => runCoach("explain", response.approach)));
+  if (explain && /^wrong$/i.test(stance)) {
+    bubble.append(textButton("Explain why", () => runCoach("explain")));
+  }
+  return bubble;
+}
+
+function renderChat() {
+  const id = state.problem?.id;
+  const thread = $("chat-thread");
+  const turns = id ? turnsFor(id) : [];
+  const pending = state.sending.get(id);
+  thread.replaceChildren();
+  if (!turns.length && !pending) {
+    const intro = state.coach?.ready ? "Share your reasoning or ask about the selected problem." :
+      "Connect a model to start chatting here.";
+    thread.append(chatBubble("assistant", intro));
+  }
+  turns.forEach((turn, index) => {
+    thread.append(chatBubble("user", turn.message),
+      chatBubble("assistant", turn.answer, !pending && index === turns.length - 1 && turn.action === "chat"));
+  });
+  if (pending) {
+    thread.append(chatBubble("user", pending), chatBubble("assistant", "Thinking…"));
+  }
+  thread.scrollTop = thread.scrollHeight;
+  const error = state.chatErrors.get(id);
+  $("chat-error").hidden = !error;
+  $("chat-error").textContent = error || "";
+}
+
+function renderCoachStatus() {
+  const ready = Boolean(state.coach?.ready);
+  const provider = state.coach?.provider === "ollama" ? "Ollama" : "OpenAI";
+  $("coach-status").classList.toggle("connected", ready);
+  $("coach-label").textContent = ready ? `${provider} connected` : "Connect a model";
+  const chip = $("chat-model");
+  chip.replaceChildren(element("span", "", ready ? state.coach.model : "Model setup"));
+  chip.title = ready ? `Change model · ${state.coach.model}` : "Connect a chat model";
+  chip.setAttribute("aria-label", ready ? `Change model, current model ${state.coach.model}` : "Model setup");
+}
+
+async function loadOllamaModels() {
+  const id = ++state.modelRequest;
+  const dropdown = $("ollama-model");
+  const selected = dropdown.value || (state.coach?.provider === "ollama" ? state.coach.model : "");
+  dropdown.disabled = true;
+  dropdown.replaceChildren(new Option("Loading installed models…", ""));
+  $("refresh-models").disabled = true;
+  $("ollama-model-status").textContent = "";
+  $("ollama-install").hidden = true;
+  try {
+    const { models } = await request("/api/coach/models");
+    if (id !== state.modelRequest) return;
+    dropdown.replaceChildren(new Option("Choose an installed model", ""),
+      ...models.map((model) => new Option(model, model)));
+    dropdown.value = models.includes(selected) ? selected : models.length === 1 ? models[0] : "";
+    dropdown.disabled = !models.length;
+    const status = $("ollama-model-status");
+    if (models.length) {
+      status.textContent = "Messages stay on this computer when you use a local model.";
+    } else {
+      status.append("No models found. Run ", element("code", "", "ollama pull qwen2.5-coder:1.5b"),
+        " in a terminal, then refresh.");
+    }
+  } catch (error) {
+    if (id !== state.modelRequest) return;
+    dropdown.replaceChildren(new Option("Ollama unavailable", ""));
+    $("ollama-model-status").textContent = error.message;
+    $("ollama-install").hidden = false;
+  } finally {
+    if (id === state.modelRequest) {
+      $("refresh-models").disabled = false;
+      renderConnectButton();
+    }
   }
 }
 
-function openCoach(action = null, approach = "") {
-  state.pendingAction = action ? { action, approach } : null;
-  $("coach-dialog-status").textContent = state.coach?.provider ?
-    `Configured to use ${state.coach.provider} with ${state.coach.model}.` : "No model is configured for this session.";
-  $("copy-coach-row").hidden = !action;
-  $("copy-fallback").hidden = true;
+function renderConnectButton() {
+  const ollama = $("coach-provider").value === "ollama";
+  $("connect-coach").disabled = state.connecting ||
+    (ollama && ($("ollama-model").disabled || !$("ollama-model").value));
+}
+
+function selectProvider() {
+  const ollama = $("coach-provider").value === "ollama";
+  $("ollama-settings").hidden = !ollama;
+  $("openai-settings").hidden = ollama;
   $("coach-dialog-error").textContent = "";
+  if (ollama) loadOllamaModels();
+  renderConnectButton();
+}
+
+function openCoach(payload = null) {
+  state.pendingAction = payload;
+  $("coach-dialog-status").textContent = state.coach?.ready ?
+    `Currently using ${state.coach.model}. Select a model to change it.` :
+    "Choose a provider and model to start chatting in the practice room.";
+  $("coach-provider").value = state.coach?.provider || "ollama";
+  $("openai-model").value = state.coach?.provider === "openai" ?
+    state.coach.model : state.coach?.default_openai_model || "gpt-5.4-mini";
+  $("openai-key").value = "";
+  $("openai-key").placeholder = state.coach?.has_openai_key ? "Use the existing API key" : "sk-…";
+  $("copy-coach-row").hidden = !payload;
+  $("copy-coach-row").open = false;
+  $("copy-fallback").hidden = true;
+  $("copy-coach-status").textContent = "";
+  selectProvider();
   $("coach-dialog").showModal();
 }
 
-function coachPayload(action, approach) {
+function coachPayload(action, message) {
   const p = state.problem;
   const parts = [p.statement];
   for (const [label, text] of [["Time limit", p.time_limit], ["Memory limit", p.memory_limit],
@@ -353,35 +450,50 @@ function coachPayload(action, approach) {
   for (const [index, sample] of (p.samples || []).entries()) {
     parts.push(`Sample ${index + 1}\nInput\n${sample.input}\nOutput\n${sample.output}`);
   }
-  return { action, problem: p.id, title: p.title, statement: parts.join("\n\n"), approach };
+  const history = turnsFor(p.id).slice(-8).flatMap((turn) => [
+    { role: "user", content: turn.message },
+    { role: "assistant", content: turn.answer.slice(0, 4200) },
+  ]);
+  return { action, problem: p.id, title: p.title, statement: parts.join("\n\n"), message, history };
 }
 
-async function runCoach(action, approach = $("approach").value.trim()) {
-  if (!state.problem?.statement || state.reviewing.has(state.problem.id)) return;
-  if (["review", "explain"].includes(action) && !approach) {
-    $("approach").setCustomValidity("Describe your approach first.");
-    $("approach").reportValidity();
+async function runCoach(action) {
+  const id = state.problem?.id;
+  if (!state.problem?.statement || state.sending.has(id)) return;
+  const draft = $("approach").value;
+  const messages = { chat: draft.trim(), hint: "Give me a hint.", solution: "Show me the solution.",
+    explain: "Can you explain why my approach is wrong?" };
+  const message = messages[action];
+  if (!message) return;
+  const payload = coachPayload(action, message);
+  if (!state.coach?.ready) {
+    openCoach(payload);
     return;
   }
-  if (!state.coach?.provider) {
-    openCoach(action, approach);
-    return;
-  }
-  const id = state.problem.id;
-  const payload = coachPayload(action, approach);
-  state.reviewing.add(id);
+  state.chatErrors.delete(id);
+  state.sending.set(id, message);
   renderDraft();
-  renderFeedback();
+  renderChat();
+  if (action === "chat") $("approach").focus({ preventScroll: true });
   try {
     const { answer } = await request("/api/coach", payload);
-    state.reviews.set(id, { action, approach, answer });
+    const turns = [...turnsFor(id), { action, message, answer }].slice(-24);
+    state.chats.set(id, turns);
+    writeLocal("chat", id, JSON.stringify(turns));
+    if (action === "chat") {
+      const current = state.problem?.id === id ? $("approach").value : readLocal("draft", id);
+      if (current === draft) {
+        writeLocal("draft", id, "");
+        if (state.problem?.id === id) $("approach").value = "";
+      }
+    }
   } catch (error) {
-    state.reviews.set(id, { action, approach, error: error.message });
+    state.chatErrors.set(id, error.message);
   } finally {
-    state.reviewing.delete(id);
-    if (state.problem.id === id) {
+    state.sending.delete(id);
+    if (state.problem?.id === id) {
       renderDraft();
-      renderFeedback();
+      renderChat();
     }
   }
 }
@@ -479,13 +591,18 @@ $("paste-form").addEventListener("submit", (event) => {
   renderProblem();
 });
 $("approach").addEventListener("input", () => {
-  $("approach").setCustomValidity("");
   if (state.problem) writeLocal("draft", state.problem.id, $("approach").value);
   renderDraft();
 });
+$("approach").addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    if (!$("review").disabled) $("review-form").requestSubmit();
+  }
+});
 $("review-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  runCoach("review");
+  runCoach("chat");
 });
 $("hint").addEventListener("click", () => runCoach("hint"));
 $("solution").addEventListener("click", () => $("solution-dialog").showModal());
@@ -494,24 +611,55 @@ $("confirm-solution").addEventListener("click", () => {
   runCoach("solution");
 });
 $("coach-status").addEventListener("click", () => openCoach());
+$("chat-model").addEventListener("click", () => openCoach());
+$("coach-provider").addEventListener("change", selectProvider);
+$("ollama-model").addEventListener("change", renderConnectButton);
+$("refresh-models").addEventListener("click", loadOllamaModels);
+$("coach-dialog").addEventListener("close", () => { $("openai-key").value = ""; });
+$("coach-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (state.connecting || $("connect-coach").disabled) return;
+  const provider = $("coach-provider").value;
+  const body = { provider, model: $(provider === "ollama" ? "ollama-model" : "openai-model").value };
+  if (provider === "openai") body.api_key = $("openai-key").value;
+  state.connecting = true;
+  $("coach-provider").disabled = true;
+  $("connect-coach").textContent = "Connecting…";
+  $("coach-dialog-error").textContent = "";
+  renderConnectButton();
+  try {
+    state.coach = await request("/api/coach/settings", body);
+    renderCoachStatus();
+    if (state.problem) state.chatErrors.delete(state.problem.id);
+    renderChat();
+    $("coach-dialog").close();
+    $("approach").focus({ preventScroll: true });
+  } catch (error) {
+    $("coach-dialog-error").textContent = error.message;
+  } finally {
+    state.connecting = false;
+    $("coach-provider").disabled = false;
+    $("connect-coach").textContent = "Connect model";
+    renderConnectButton();
+  }
+});
 $("copy-coach").addEventListener("click", async () => {
-  const pending = state.pendingAction;
-  if (!pending) return;
+  const payload = state.pendingAction;
+  if (!payload) return;
   $("copy-coach").disabled = true;
   try {
-    const payload = coachPayload(pending.action, pending.approach || $("approach").value.trim());
     const { answer } = await request("/api/coach", { ...payload, copy: true });
     try {
       await navigator.clipboard.writeText(answer);
-      $("coach-dialog-error").textContent = "Copied. Paste this request into your assistant.";
+      $("copy-coach-status").textContent = "Copied. Paste this request into your assistant.";
     } catch {
       $("copy-fallback").hidden = false;
       $("copy-fallback").value = answer;
       $("copy-fallback").select();
-      $("coach-dialog-error").textContent = "The request is ready to copy below.";
+      $("copy-coach-status").textContent = "The request is ready to copy below.";
     }
   } catch (error) {
-    $("coach-dialog-error").textContent = error.message;
+    $("copy-coach-status").textContent = error.message;
   } finally {
     $("copy-coach").disabled = false;
   }
@@ -521,8 +669,6 @@ loadLibrary();
 selectProblem("4A").catch((error) => { $("workspace-status").textContent = error.message; });
 request("/api/coach").then((config) => {
   state.coach = config;
-  if (config.provider) {
-    $("coach-status").classList.add("connected");
-    $("coach-label").textContent = `${config.provider} coach`;
-  }
+  renderCoachStatus();
+  renderChat();
 }).catch((error) => { $("workspace-status").textContent = error.message; });

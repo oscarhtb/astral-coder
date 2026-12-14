@@ -12,6 +12,7 @@ __pycache__/
 venv/
 .env
 .env.*
+.astral-coach.json
 
 # OS / editor
 .DS_Store

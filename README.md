@@ -32,11 +32,12 @@ The server listens at [127.0.0.1:8765](http://127.0.0.1:8765/). Use `--port 8766
 
 Search `questions.json` by problem name or ID, filter by rating, or shuffle the matching problems. You can also open a Codeforces contest, problemset, or gym link directly. The browser saves approach drafts and pasted statements locally. **Mark solved** records progress in `solved.txt` using the existing `4A - done` format.
 
-The coach uses the evaluation rules in `AGENTS.md` for approach reviews, hints, and full solutions. Configure a provider in the same terminal before starting the server.
+Open **Model setup** in the Astral coach panel, choose a provider and model, and click **Connect model**. Enter a message in the coach panel and press **Enter** or click **Send**. The coach uses the evaluation rules in `AGENTS.md`, and conversations are saved per problem in the current browser.
 
-- For OpenAI, set `OPENAI_API_KEY`. Set `ASTRAL_OPENAI_MODEL` to use a different model from the default `gpt-5.4-mini`. The problem and approach are sent to the [OpenAI Responses API](https://platform.openai.com/docs/api-reference/responses/create) when you ask for feedback.
-- For local coaching, start [Ollama](https://docs.ollama.com/api/chat) and set `ASTRAL_OLLAMA_MODEL` to the name of an installed chat model. This takes precedence if both providers are configured.
-- Without a provider, choose a coaching action and use **Copy coach request** to paste the problem, approach, and instructions into your existing assistant.
+- **Ollama** lists installed models while the [Ollama app](https://ollama.com/download) is running. For example, install a local chat model with `ollama pull qwen2.5-coder:1.5b`, then click **Refresh model list**.
+- **OpenAI** accepts a model ID and an [OpenAI API key](https://platform.openai.com/api-keys) in the setup dialog. Sending a message uses the [OpenAI Responses API](https://platform.openai.com/docs/api-reference/responses/create). An API key entered in the app stays in server memory until restart.
+
+The app saves the provider and model in the ignored `.astral-coach.json` file. For terminal setup, `OPENAI_API_KEY` supplies a key across restarts, and `ASTRAL_OPENAI_MODEL` or `ASTRAL_OLLAMA_MODEL` can set a default before a model is saved in the GUI.
 
 ## Codeforces scraper
 
