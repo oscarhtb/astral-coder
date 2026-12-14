@@ -15,23 +15,26 @@
     <a class="button primary" href="http://127.0.0.1:8765/">Open the practice room</a>
     <p>To start the server, run <code>python gui_server.py --open</code> from the Astral Coder repository folder.</p>
   </main>
-  <header class="topbar">
-    <a class="brand" href="/" aria-label="Astral Coder home">
-      <span class="brand-mark" aria-hidden="true">✦</span>
-      <span>Astral<span class="brand-light"> Coder</span></span>
-    </a>
-    <div class="top-actions">
+  <div class="layout">
+    <header class="topbar">
+      <div class="brand-group">
+        <a class="brand" href="/" aria-label="Astral Coder home">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <span>Astral<span class="brand-light"> Coder</span></span>
+        </a>
+        <button class="button library-toggle" id="library-toggle" type="button" aria-expanded="true"
+                aria-controls="library" aria-label="Hide problem library" title="Hide problem library">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 8H2m5-5L2 8l5 5"/>
+          </svg>
+        </button>
+      </div>
+      <a class="jump-link" href="#coach">Chat ↓</a>
       <button class="solved-total" id="open-solved" type="button">
         <span class="solved-icon" aria-hidden="true">✓</span> <span id="solved-count">0</span> solved
       </button>
-      <button class="button coach-status" id="coach-status" type="button">
-        <span class="status-dot" aria-hidden="true"></span><span id="coach-label">Connect a model</span>
-      </button>
-    </div>
-  </header>
-
-  <div class="layout">
-    <aside class="library" aria-labelledby="library-title">
+    </header>
+    <aside class="library" id="library" aria-labelledby="library-title">
       <div class="library-intro">
         <h2 id="library-title">Problem library</h2>
         <p id="catalog-size">Codeforces problemset</p>
@@ -70,68 +73,58 @@
       <button class="button open-link" id="open-link" type="button"><span aria-hidden="true">＋</span> Open by link or ID</button>
     </aside>
 
-    <main class="workspace" id="workspace" aria-label="Practice room">
-      <nav class="workspace-links" aria-label="Workspace shortcuts">
-        <a href="#approach-title">Jump to chat ↓</a>
-        <a class="mobile-library" href="#library-title">Browse problems ↓</a>
-      </nav>
-      <div class="workbench">
-        <section class="card problem-card" aria-labelledby="problem-title">
-          <div class="problem-heading">
-            <div class="problem-top">
-              <div class="badges"><span class="badge problem-id" id="problem-id">4A</span><span class="badge rating-badge" id="problem-rating">800</span></div>
-              <a class="source-link" id="source-link" href="https://codeforces.com/contest/4/problem/A" target="_blank" rel="noopener noreferrer">Codeforces <span aria-hidden="true">↗</span></a>
-            </div>
-            <h2 id="problem-title">Watermelon</h2>
-            <div class="limits" id="limits"></div>
-          </div>
-          <div class="statement-tabs" aria-label="Problem details">
-            <button type="button" id="tab-statement" aria-controls="statement-panel" aria-pressed="true">Statement</button>
-            <button type="button" id="tab-examples" aria-controls="examples-panel" aria-pressed="false">Examples <span id="example-count">1</span></button>
-          </div>
-          <div class="problem-content">
-            <div id="statement-panel" aria-labelledby="tab-statement"></div>
-            <div id="examples-panel" aria-labelledby="tab-examples" hidden></div>
-          </div>
-          <div class="problem-footer">
-            <div id="statement-actions"></div>
-            <button class="button mark-solved" id="mark-solved" type="button" aria-pressed="false"><span aria-hidden="true">✓</span> <span id="mark-label">Mark solved</span></button>
-          </div>
-        </section>
-
-        <section class="card approach-card" aria-labelledby="approach-title">
-          <div class="coach-heading">
-            <span class="coach-icon" aria-hidden="true">✦</span>
-            <div>
-              <h2 id="approach-title">Astral coach</h2>
-              <p>Talk through your approach or ask a question.</p>
-            </div>
-            <button class="button chat-model" id="chat-model" type="button">Model setup</button>
-          </div>
-          <div class="plan-usage" id="coach-plan-usage" hidden>
-            <span>Using ChatGPT plan</span>
-            <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Manage usage ↗</a>
-          </div>
-          <div id="chat-thread" class="chat-thread" role="log" aria-label="Coach conversation" tabindex="0"></div>
-          <p id="chat-error" class="chat-error" role="status" hidden></p>
-          <form id="review-form">
-            <label class="sr-only" for="approach">Message the coach</label>
-            <div class="editor">
-              <textarea id="approach" rows="3" maxlength="6000" placeholder="Message the coach…" aria-describedby="approach-help"></textarea>
-              <div class="editor-footer">
-                <span id="approach-help">Enter to send · Shift+Enter for a new line</span>
-                <button type="submit" class="button primary send-button" id="review">Send <span aria-hidden="true">↑</span></button>
-              </div>
-            </div>
-          </form>
-          <div class="coach-tools">
-            <button class="button" id="hint" type="button"><span class="hint-icon" aria-hidden="true">✧</span> Get a hint</button>
-            <button class="button" id="solution" type="button"><span class="code-icon" aria-hidden="true">&lt;/&gt;</span> Show solution</button>
-          </div>
-        </section>
+    <main class="problem-card" id="workspace" aria-labelledby="problem-title">
+      <div class="problem-heading">
+        <div class="problem-top">
+          <div class="badges"><span class="badge problem-id" id="problem-id">4A</span><span class="badge rating-badge" id="problem-rating">800</span></div>
+          <a class="source-link" id="source-link" href="https://codeforces.com/contest/4/problem/A" target="_blank" rel="noopener noreferrer">Codeforces <span aria-hidden="true">↗</span></a>
+        </div>
+        <h2 id="problem-title">Watermelon</h2>
+        <div class="limits" id="limits"></div>
+      </div>
+      <div class="statement-tabs" aria-label="Problem details">
+        <button type="button" id="tab-statement" aria-controls="statement-panel" aria-pressed="true">Statement</button>
+        <button type="button" id="tab-examples" aria-controls="examples-panel" aria-pressed="false">Examples <span id="example-count">1</span></button>
+      </div>
+      <div class="problem-content">
+        <div id="statement-panel" aria-labelledby="tab-statement"></div>
+        <div id="examples-panel" aria-labelledby="tab-examples" hidden></div>
+      </div>
+      <div class="problem-footer">
+        <div id="statement-actions"></div>
+        <button class="button mark-solved" id="mark-solved" type="button" aria-pressed="false"><span aria-hidden="true">✓</span> <span id="mark-label">Mark solved</span></button>
       </div>
       <p id="workspace-status" class="workspace-status" role="status"></p>
     </main>
+
+    <section class="approach-card" id="coach" aria-labelledby="approach-title">
+      <div class="coach-heading">
+        <span class="coach-icon" aria-hidden="true">✦</span>
+        <h2 id="approach-title">Astral coach</h2>
+        <a class="jump-link" href="#workspace">Problem ↑</a>
+        <a id="coach-plan-usage" href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer"
+           aria-label="Using ChatGPT plan, manage usage" title="Using ChatGPT plan · Manage usage" hidden>ChatGPT plan ↗</a>
+        <button class="button chat-model" id="chat-model" type="button">
+          <span class="status-dot" aria-hidden="true"></span><span id="coach-label">Model setup</span>
+        </button>
+      </div>
+      <div id="chat-thread" class="chat-thread" role="log" aria-label="Coach conversation" tabindex="0"></div>
+      <p id="chat-error" class="chat-error" role="status" hidden></p>
+      <form id="review-form">
+        <label class="sr-only" for="approach">Message the coach</label>
+        <div class="editor">
+          <textarea id="approach" rows="2" maxlength="6000" placeholder="Message the coach…" aria-describedby="approach-help"></textarea>
+          <div class="editor-footer">
+            <div class="coach-tools">
+              <button class="button" id="hint" type="button"><span class="hint-icon" aria-hidden="true">✧</span> Get a hint</button>
+              <button class="button" id="solution" type="button"><span class="code-icon" aria-hidden="true">&lt;/&gt;</span> Show solution</button>
+            </div>
+            <span class="sr-only" id="approach-help">Enter to send · Shift+Enter for a new line</span>
+            <button type="submit" class="button primary send-button" id="review">Send <span aria-hidden="true">↑</span></button>
+          </div>
+        </div>
+      </form>
+    </section>
   </div>
 
   <dialog id="link-dialog" aria-labelledby="link-title">

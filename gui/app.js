@@ -48,6 +48,28 @@ function writeLocal(kind, id, text) {
   }
 }
 
+const compactLayout = matchMedia("(max-width: 959px)");
+
+function setLibraryOpen(open) {
+  const toggle = $("library-toggle");
+  $("library").hidden = !open;
+  toggle.setAttribute("aria-expanded", String(open));
+  toggle.title = open ? "Hide problem library" : "Show problem library";
+  toggle.setAttribute("aria-label", toggle.title);
+}
+
+function restoreLibrary() {
+  setLibraryOpen(!compactLayout.matches && readLocal("layout", "library") !== "closed");
+}
+
+function showProblem() {
+  if (compactLayout.matches) {
+    setLibraryOpen(false);
+    $("library-toggle").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+}
+
 function libraryParams() {
   return new URLSearchParams({
     q: $("search").value.trim(), rating: $("rating").value, page: String(state.page), view: state.view,
@@ -76,7 +98,7 @@ function renderLibrary() {
     button.append(title, meta);
     button.addEventListener("click", () => {
       selectProblem(problem.id, { metadata: problem });
-      if (matchMedia("(max-width: 620px)").matches) $("workspace").scrollIntoView();
+      showProblem();
     });
     list.append(button);
   }
@@ -197,6 +219,7 @@ function renderProblem() {
   const problem = state.problem;
   if (!problem) return;
   const statement = $("statement-panel");
+  $("workspace").scrollTop = 0;
   const examples = $("examples-panel");
   const samples = problem.samples || [];
   $("problem-title").textContent = problem.title;
@@ -376,13 +399,12 @@ function renderChat() {
 function renderCoachStatus() {
   const ready = Boolean(state.coach?.ready);
   const provider = { ollama: "Ollama", openai: "OpenAI", chatgpt: "ChatGPT" }[state.coach?.provider];
-  $("coach-status").classList.toggle("connected", ready);
-  $("coach-label").textContent = ready ? `${provider} connected` : "Connect a model";
   $("coach-plan-usage").hidden = !ready || state.coach.provider !== "chatgpt";
   const chip = $("chat-model");
-  chip.replaceChildren(element("span", "", ready ? state.coach.model : "Model setup"));
-  chip.title = ready ? `Change model · ${state.coach.model}` : "Connect a chat model";
-  chip.setAttribute("aria-label", ready ? `Change model, current model ${state.coach.model}` : "Model setup");
+  chip.classList.toggle("connected", ready);
+  $("coach-label").textContent = ready ? state.coach.model : "Model setup";
+  chip.title = ready ? `${provider} connected · Change model · ${state.coach.model}` : "Connect a chat model";
+  chip.setAttribute("aria-label", chip.title);
 }
 
 async function loadOllamaModels() {
@@ -628,6 +650,12 @@ async function runCoach(action) {
   }
 }
 
+compactLayout.addEventListener("change", restoreLibrary);
+$("library-toggle").addEventListener("click", () => {
+  const open = $("library").hidden;
+  setLibraryOpen(open);
+  if (!compactLayout.matches) writeLocal("layout", "library", open ? "open" : "closed");
+});
 $("search").addEventListener("input", () => {
   state.page = 1;
   loadLibrary();
@@ -639,8 +667,9 @@ $("rating").addEventListener("change", () => {
 $("view-all").addEventListener("click", () => setView("all"));
 $("view-solved").addEventListener("click", () => setView("solved"));
 $("open-solved").addEventListener("click", () => {
+  setLibraryOpen(true);
+  $("library").scrollTop = 0;
   setView("solved");
-  if (matchMedia("(max-width: 620px)").matches) $("library-title").scrollIntoView();
 });
 $("previous").addEventListener("click", () => {
   state.page -= 1;
@@ -657,7 +686,7 @@ $("shuffle").addEventListener("click", async () => {
   try {
     const { problems: [problem] } = await request(`/api/catalog?${params}`);
     if (problem) selectProblem(problem.id, { metadata: problem });
-    if (problem && matchMedia("(max-width: 620px)").matches) $("workspace").scrollIntoView();
+    if (problem) showProblem();
   } catch (error) {
     $("workspace-status").textContent = error.message;
   }
@@ -666,6 +695,7 @@ document.addEventListener("keydown", (event) => {
   if (event.key !== "/" || event.altKey || event.ctrlKey || event.metaKey ||
       event.target.matches("input, textarea, select, [contenteditable]") || document.querySelector("dialog[open]")) return;
   event.preventDefault();
+  setLibraryOpen(true);
   $("search").focus();
 });
 
@@ -703,7 +733,7 @@ $("link-form").addEventListener("submit", async (event) => {
   try {
     const opened = await selectProblem($("reference").value);
     if (opened && $("link-dialog").open) $("link-dialog").close();
-    if (opened && matchMedia("(max-width: 620px)").matches) $("workspace").scrollIntoView();
+    if (opened) showProblem();
   } catch (error) {
     $("link-error").textContent = error.message;
   } finally {
@@ -740,7 +770,6 @@ $("confirm-solution").addEventListener("click", () => {
   $("solution-dialog").close();
   runCoach("solution");
 });
-$("coach-status").addEventListener("click", () => openCoach());
 $("chat-model").addEventListener("click", () => openCoach());
 $("coach-provider").addEventListener("change", selectProvider);
 $("openai-key-source").addEventListener("change", renderKeySource);
@@ -819,6 +848,7 @@ if (location.protocol === "file:") {
   for (const page of document.body.children) page.hidden = page !== launch;
   location.replace(launch.querySelector("a").href);
 } else {
+  restoreLibrary();
   loadLibrary();
   selectProblem("4A").catch((error) => { $("workspace-status").textContent = error.message; });
   request("/api/coach").then((config) => {
