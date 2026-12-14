@@ -10,6 +10,7 @@ __pycache__/
 *$py.class
 .venv/
 venv/
+.vendor/
 .env
 .env.*
 .astral-coach.json

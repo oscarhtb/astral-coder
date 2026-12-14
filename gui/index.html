@@ -111,6 +111,10 @@
             </div>
             <button class="button chat-model" id="chat-model" type="button">Model setup</button>
           </div>
+          <div class="plan-usage" id="coach-plan-usage" hidden>
+            <span>Using ChatGPT plan</span>
+            <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Manage usage ↗</a>
+          </div>
           <div id="chat-thread" class="chat-thread" role="log" aria-label="Coach conversation" tabindex="0"></div>
           <p id="chat-error" class="chat-error" role="status" hidden></p>
           <form id="review-form">
@@ -169,10 +173,27 @@
     <form id="coach-form" method="dialog">
       <label class="field">Provider
         <select id="coach-provider">
+          <option value="chatgpt">ChatGPT · use your plan</option>
           <option value="ollama">Ollama · on this computer</option>
           <option value="openai">OpenAI · API key</option>
         </select>
       </label>
+      <div id="chatgpt-settings" hidden>
+        <p>Sign in with ChatGPT and allow Astral Coder to use your plan for eligible messages.</p>
+        <label class="field" id="chatgpt-account-field" hidden>ChatGPT account
+          <select id="chatgpt-account"></select>
+        </label>
+        <div class="auth-actions">
+          <button class="button chatgpt-sign-in" id="chatgpt-sign-in" type="button" data-oai-siwc-button>Continue with ChatGPT</button>
+          <button class="button" id="chatgpt-add-account" type="button" hidden>Add account</button>
+          <button class="button" id="chatgpt-sign-out" type="button" hidden>Sign out</button>
+        </div>
+        <p id="chatgpt-status" class="model-note" role="status"></p>
+        <label class="field" id="chatgpt-model-field" hidden>ChatGPT model
+          <select id="chatgpt-model"></select>
+        </label>
+        <p><a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Manage usage ↗</a></p>
+      </div>
       <div id="ollama-settings">
         <label class="field">Installed Ollama model
           <select id="ollama-model"></select>
@@ -214,6 +235,17 @@
       <textarea id="copy-fallback" aria-label="Coach request to copy" rows="7" readonly hidden></textarea>
       <p id="copy-coach-status" class="dialog-error" role="status"></p>
     </details>
+  </dialog>
+
+  <dialog id="chatgpt-welcome-dialog" aria-labelledby="chatgpt-welcome-title">
+    <form method="dialog">
+      <div class="dialog-heading"><h2 id="chatgpt-welcome-title">You’re using your ChatGPT plan</h2></div>
+      <p>Eligible messages in Astral Coder draw from your ChatGPT plan. You can review app usage and limits in ChatGPT.</p>
+      <div class="auth-actions">
+        <button class="button primary" autofocus>Got it</button>
+        <a class="button" href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Manage usage ↗</a>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="solution-dialog" aria-labelledby="solution-title">

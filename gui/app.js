@@ -1,11 +1,13 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
+const CHATGPT_USAGE = "https://chatgpt.com/settings/usage";
 const number = new Intl.NumberFormat("en-US");
 const state = {
   list: null, page: 1, view: "all", listRequest: 0, problemRequest: 0,
   problem: null, solved: new Set(), solvedRevision: 0,
   coach: null, tab: "statement", pendingAction: null, modelRequest: 0, connecting: false,
+  chatgpt: null, chatgptRequest: 0, chatgptBusy: false, chatgptPoll: null,
   chats: new Map(), sending: new Map(), chatErrors: new Map(), saving: false,
 };
 
@@ -22,7 +24,11 @@ async function request(path, body) {
   };
   const response = await fetch(path, options);
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "The practice room couldn’t complete the request.");
+  if (!response.ok) {
+    const error = new Error(data.error || "The practice room couldn’t complete the request.");
+    error.code = data.code;
+    throw error;
+  }
   return data;
 }
 
@@ -357,14 +363,22 @@ function renderChat() {
   thread.scrollTop = thread.scrollHeight;
   const error = state.chatErrors.get(id);
   $("chat-error").hidden = !error;
-  $("chat-error").textContent = error || "";
+  $("chat-error").textContent = error?.message || "";
+  if (error?.code === "subscription_sharing_usage_limit_exceeded") {
+    const link = element("a", "", "Manage usage ↗");
+    link.href = CHATGPT_USAGE;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    $("chat-error").append(link);
+  }
 }
 
 function renderCoachStatus() {
   const ready = Boolean(state.coach?.ready);
-  const provider = state.coach?.provider === "ollama" ? "Ollama" : "OpenAI";
+  const provider = { ollama: "Ollama", openai: "OpenAI", chatgpt: "ChatGPT" }[state.coach?.provider];
   $("coach-status").classList.toggle("connected", ready);
   $("coach-label").textContent = ready ? `${provider} connected` : "Connect a model";
+  $("coach-plan-usage").hidden = !ready || state.coach.provider !== "chatgpt";
   const chip = $("chat-model");
   chip.replaceChildren(element("span", "", ready ? state.coach.model : "Model setup"));
   chip.title = ready ? `Change model · ${state.coach.model}` : "Connect a chat model";
@@ -408,9 +422,10 @@ async function loadOllamaModels() {
 }
 
 function renderConnectButton() {
-  const ollama = $("coach-provider").value === "ollama";
-  $("connect-coach").disabled = state.connecting ||
-    (ollama && ($("ollama-model").disabled || !$("ollama-model").value));
+  const provider = $("coach-provider").value;
+  const picker = { ollama: $("ollama-model"), chatgpt: $("chatgpt-model") }[provider];
+  $("connect-coach").hidden = provider === "chatgpt" && !state.chatgpt?.ready;
+  $("connect-coach").disabled = state.connecting || Boolean(picker && (picker.disabled || !picker.value));
 }
 
 function renderKeySource() {
@@ -420,12 +435,96 @@ function renderKeySource() {
 }
 
 function selectProvider() {
-  const ollama = $("coach-provider").value === "ollama";
-  $("ollama-settings").hidden = !ollama;
-  $("openai-settings").hidden = ollama;
+  const provider = $("coach-provider").value;
+  for (const option of ["chatgpt", "ollama", "openai"]) {
+    $(`${option}-settings`).hidden = option !== provider;
+  }
   $("coach-dialog-error").textContent = "";
-  if (ollama) loadOllamaModels();
+  if (provider === "ollama") loadOllamaModels();
+  if (provider === "chatgpt") loadChatGPT();
+  else {
+    state.chatgptRequest++;
+    clearTimeout(state.chatgptPoll);
+  }
   renderConnectButton();
+}
+
+async function loadChatGPT() {
+  const ticket = ++state.chatgptRequest;
+  const current = () => ticket === state.chatgptRequest && $("coach-provider").value === "chatgpt";
+  clearTimeout(state.chatgptPoll);
+  const picker = $("chatgpt-model");
+  picker.disabled = true;
+  renderConnectButton();
+  try {
+    const session = await request("/api/chatgpt");
+    if (!current()) return;
+    state.chatgpt = session;
+    const pending = ["waiting", "exchanging"].includes(session.sign_in.phase);
+    const account = session.accounts.find((item) => item.id === session.selected);
+    const accountPicker = $("chatgpt-account");
+    accountPicker.replaceChildren(...session.accounts.map((item) => new Option(item.label, item.id)));
+    accountPicker.value = session.selected;
+    $("chatgpt-account-field").hidden = !session.accounts.length;
+    accountPicker.disabled = pending;
+    $("chatgpt-sign-in").disabled = pending;
+    $("chatgpt-add-account").hidden = pending || !session.accounts.length;
+    $("chatgpt-sign-out").hidden = pending || !account?.signed_in;
+    $("chatgpt-model-field").hidden = pending || !session.ready;
+    $("chatgpt-status").textContent = pending ? "Finish signing in and allowing plan usage in your browser." :
+      session.sign_in.message || (session.ready ? "Using ChatGPT plan. Choose a model for the coach." :
+        account?.signed_in ? "Continue with ChatGPT to allow plan usage for this account." : "");
+    if (pending) {
+      state.chatgptPoll = setTimeout(loadChatGPT, 950);
+      return;
+    }
+    if (session.ready) {
+      const saved = picker.dataset.account === session.selected ? picker.value :
+        state.coach?.chatgpt_account === session.selected ? state.coach.model : "";
+      picker.replaceChildren(new Option("Loading models…", ""));
+      const { models, account: catalogAccount } = await request("/api/chatgpt/models");
+      if (!current()) return;
+      if (catalogAccount !== session.selected) {
+        state.chatgptPoll = setTimeout(loadChatGPT, 250);
+        return;
+      }
+      picker.replaceChildren(...models.map((model) => new Option(model.label, model.id)));
+      picker.dataset.account = catalogAccount;
+      picker.value = models.some((model) => model.id === saved) ? saved : models[0]?.id || "";
+      picker.disabled = !models.length;
+      if (!models.length) $("chatgpt-status").textContent = "No ChatGPT models are available to this account.";
+    }
+  } catch (error) {
+    if (current()) $("chatgpt-status").textContent = error.message;
+  } finally {
+    if (current()) renderConnectButton();
+  }
+}
+
+async function chatgptAction(action, body = {}) {
+  if (state.chatgptBusy) return;
+  state.chatgptBusy = true;
+  clearTimeout(state.chatgptPoll);
+  state.chatgptRequest++;
+  $("chatgpt-sign-in").disabled = true;
+  $("chatgpt-model").disabled = true;
+  renderConnectButton();
+  $("coach-dialog-error").textContent = "";
+  try {
+    const result = await request(`/api/chatgpt/${action}`, body);
+    if (result.warning) $("coach-dialog-error").textContent = result.warning;
+    if (state.coach?.provider === "chatgpt") {
+      state.coach = await request("/api/coach");
+      renderCoachStatus();
+      renderChat();
+    }
+    if ($("coach-dialog").open && $("coach-provider").value === "chatgpt") await loadChatGPT();
+  } catch (error) {
+    $("coach-dialog-error").textContent = error.message;
+    $("chatgpt-sign-in").disabled = false;
+  } finally {
+    state.chatgptBusy = false;
+  }
 }
 
 function openCoach(payload = null) {
@@ -497,7 +596,7 @@ async function runCoach(action) {
       }
     }
   } catch (error) {
-    state.chatErrors.set(id, error.message);
+    state.chatErrors.set(id, error);
   } finally {
     state.sending.delete(id);
     if (state.problem?.id === id) {
@@ -625,12 +724,24 @@ $("coach-provider").addEventListener("change", selectProvider);
 $("openai-key-source").addEventListener("change", renderKeySource);
 $("ollama-model").addEventListener("change", renderConnectButton);
 $("refresh-models").addEventListener("click", loadOllamaModels);
-$("coach-dialog").addEventListener("close", () => { $("openai-key").value = ""; });
+$("chatgpt-sign-in").addEventListener("click", () =>
+  chatgptAction("sign-in", { account: state.chatgpt?.selected || "" }));
+$("chatgpt-add-account").addEventListener("click", () => chatgptAction("sign-in", { new_account: true }));
+$("chatgpt-sign-out").addEventListener("click", () => chatgptAction("sign-out"));
+$("chatgpt-account").addEventListener("change", () =>
+  chatgptAction("select", { account: $("chatgpt-account").value }));
+$("chatgpt-model").addEventListener("change", renderConnectButton);
+$("coach-dialog").addEventListener("close", () => {
+  $("openai-key").value = "";
+  state.chatgptRequest++;
+  clearTimeout(state.chatgptPoll);
+});
 $("coach-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (state.connecting || $("connect-coach").disabled) return;
   const provider = $("coach-provider").value;
-  const body = { provider, model: $(provider === "ollama" ? "ollama-model" : "openai-model").value };
+  const body = { provider, model: $(`${provider}-model`).value };
+  if (provider === "chatgpt") body.chatgpt_account = state.chatgpt?.selected;
   if (provider === "openai") {
     body.key_source = $("openai-key-source").value;
     if (body.key_source === "environment") body.api_key_variable = $("openai-key-variable").value.trim();
@@ -647,7 +758,12 @@ $("coach-form").addEventListener("submit", async (event) => {
     if (state.problem) state.chatErrors.delete(state.problem.id);
     renderChat();
     $("coach-dialog").close();
-    $("approach").focus({ preventScroll: true });
+    if (provider === "chatgpt" && !readLocal("welcome", "chatgpt")) {
+      writeLocal("welcome", "chatgpt", "seen");
+      $("chatgpt-welcome-dialog").showModal();
+    } else {
+      $("approach").focus({ preventScroll: true });
+    }
   } catch (error) {
     $("coach-dialog-error").textContent = error.message;
   } finally {

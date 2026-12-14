@@ -35,6 +35,7 @@ Search `questions.json` by problem name or ID, filter by rating, or shuffle the 
 Open **Model setup** in the Astral coach panel, choose a provider and model, and click **Connect model**. Enter a message in the coach panel and press **Enter** or click **Send**. The coach uses the evaluation rules in `AGENTS.md`, and conversations are saved per problem in the current browser.
 
 - **Ollama** lists installed models while the [Ollama app](https://ollama.com/download) is running. For example, install a local chat model with `ollama pull qwen2.5-coder:1.5b`, then click **Refresh model list**.
+- **ChatGPT plan** uses [OpenAI’s Sign in with ChatGPT flow](https://developers.openai.com/siwc/token-sharing-open-source) for eligible accounts. Install the verification dependency with `python -m pip install --target .vendor -r requirements-chatgpt.txt`, then restart the server. In **Model setup → ChatGPT**, select **Continue with ChatGPT** to review plan usage in your system browser. Return to Astral Coder, choose a model, and click **Connect model**. Signed-in requests use the selected ChatGPT account. Use **Manage usage** to review limits or **Sign out** to remove the local session.
 - **OpenAI** reads the API key from `ASTRAL_CODER_API_KEY` by default. In **Model setup → OpenAI**, choose **Environment variable** and enter a different variable name if needed. If you set `ASTRAL_CODER_API_KEY_VAR` before launching the server, that name takes precedence at startup. Existing setups using `OPENAI_API_KEY` still work when the default variable is unset. You can also paste an [OpenAI API key](https://platform.openai.com/api-keys) into server memory for the current session. Sending a message uses the [OpenAI Responses API](https://platform.openai.com/docs/api-reference/responses/create).
 
 For example, set the key in PowerShell 7.2 or later and launch the app from that terminal.
@@ -45,6 +46,8 @@ python gui_server.py --open
 ```
 
 Restart the app from the shell that has the key whenever the environment variable changes. The app saves the provider, model, and variable name in the ignored `.astral-coach.json` file. A saved provider takes precedence over automatic provider selection, so if you already use Ollama, switch to OpenAI in **Model setup**. Set `ASTRAL_OPENAI_MODEL` or `ASTRAL_OLLAMA_MODEL` to choose a default model before a model is saved in the GUI.
+
+ChatGPT sign-in credentials stay in the app’s local account store under `%LOCALAPPDATA%\AstralCoder` on Windows and the user’s XDG data directory on other systems.
 
 ## Codeforces scraper
 

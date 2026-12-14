@@ -8,6 +8,7 @@ import sys
 import webbrowser
 from dataclasses import asdict
 from functools import lru_cache
+from html import escape
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -16,16 +17,18 @@ from threading import Lock
 from urllib.parse import parse_qs, urlsplit
 
 from coach import Coach, CoachError, ollama_models
+from chatgpt_plan import ChatGPTError, ChatGPTPlan
 from fetch import load_problemset
 
 ROOT = Path(__file__).resolve().parent
 SCRAPER = ROOT / "codeforces-scraper"
-sys.path[:0] = [str(SCRAPER), str(SCRAPER / "vendor")]
+sys.path[:0] = [str(ROOT / ".vendor"), str(SCRAPER), str(SCRAPER / "vendor")]
 from cf_urls import build_fetch_url, parse_problem_url
 
 SOLVED_PATH = ROOT / "solved.txt"
 SOLVED_LOCK = Lock()
-COACH = Coach(ROOT / ".astral-coach.json", ROOT / "AGENTS.md")
+CHATGPT = ChatGPTPlan()
+COACH = Coach(ROOT / ".astral-coach.json", ROOT / "AGENTS.md", CHATGPT)
 ID_PATTERN = r"(?:(gym)/)?(\d+)([A-Z]\d*|/\d+)"
 PROBLEM_ID = re.compile(ID_PATTERN, re.I)
 SOLVED_ENTRY = re.compile(rf"\s*({ID_PATTERN})\s*-\s*done\s*", re.I)
@@ -192,6 +195,7 @@ class PracticeRoom(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
         self.end_headers()
         self.wfile.write(data)
@@ -200,6 +204,44 @@ class PracticeRoom(BaseHTTPRequestHandler):
         port = self.server.server_port
         return {f"127.0.0.1:{port}", f"localhost:{port}"}
 
+    def log_request(self, code="-", size="-"):
+        if getattr(self, "path", "").split("?", 1)[0] == "/auth/callback":
+            self.log_message('"%s /auth/callback %s" %s %s', self.command, self.request_version, code, size)
+        else:
+            super().log_request(code, size)
+
+    def chatgpt_error(self, exc):
+        self.respond(exc.status, {"error": str(exc), "code": exc.code, "request_id": exc.request_id})
+
+    def chatgpt_callback(self, url):
+        accepted = CHATGPT.callback(parse_qs(url.query, keep_blank_values=True))
+        self.send_response(HTTPStatus.SEE_OTHER)
+        self.send_header("Location", "/auth/result" if accepted else "/auth/result?expired=1")
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.end_headers()
+
+    def chatgpt_result(self, expired):
+        state = CHATGPT.status()
+        sign_in = state["sign_in"]
+        if expired:
+            message = "This sign-in link is no longer active. Start again from Model setup."
+        elif sign_in["phase"] == "error":
+            message = sign_in["message"]
+        elif state["ready"]:
+            message = "ChatGPT is connected. Return to Astral Coder to choose a model."
+        else:
+            message = "Return to Astral Coder to review your ChatGPT account and plan permissions."
+        page = (
+            '<!doctype html><html lang="en"><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<title>ChatGPT sign-in · Astral Coder</title><link rel="stylesheet" href="/app.css">'
+            '<main class="auth-return card"><h1>ChatGPT sign-in</h1>'
+            f'<p>{escape(message)}</p><a class="button primary" href="/">Return to Astral Coder</a></main></html>'
+        )
+        self.respond(HTTPStatus.OK, page.encode("utf-8"), "text/html")
+
     def do_GET(self):
         if self.headers.get("Host") not in self.allowed_hosts():
             self.respond(HTTPStatus.FORBIDDEN, {"error": "Use the local practice room URL."})
@@ -207,6 +249,12 @@ class PracticeRoom(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         params = {key: values[-1] for key, values in parse_qs(url.query).items()}
         try:
+            if url.path == "/auth/callback":
+                self.chatgpt_callback(url)
+                return
+            if url.path == "/auth/result":
+                self.chatgpt_result(params.get("expired") == "1")
+                return
             if url.path in STATIC:
                 asset, mime = STATIC[url.path]
                 self.respond(HTTPStatus.OK, (ROOT / "gui" / asset).read_bytes(), mime)
@@ -219,6 +267,11 @@ class PracticeRoom(BaseHTTPRequestHandler):
                 payload = COACH.status()
             elif url.path == "/api/coach/models":
                 payload = {"models": ollama_models()}
+            elif url.path == "/api/chatgpt":
+                payload = CHATGPT.status()
+            elif url.path == "/api/chatgpt/models":
+                client = CHATGPT.status()["selected"]
+                payload = {"account": client, "models": CHATGPT.models(client)}
             else:
                 self.respond(HTTPStatus.NOT_FOUND, {"error": "Page not found."})
                 return
@@ -227,6 +280,8 @@ class PracticeRoom(BaseHTTPRequestHandler):
             self.respond(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
         except CoachError as exc:
             self.respond(HTTPStatus.BAD_GATEWAY, {"error": str(exc)})
+        except ChatGPTError as exc:
+            self.chatgpt_error(exc)
 
     def do_POST(self):
         origins = {f"http://{host}" for host in self.allowed_hosts()}
@@ -252,6 +307,20 @@ class PracticeRoom(BaseHTTPRequestHandler):
                 payload = COACH.reply(problem_metadata(body["problem"]), body)
             elif self.path == "/api/coach/settings":
                 payload = COACH.configure(body)
+            elif self.path == "/api/chatgpt/sign-in":
+                url = CHATGPT.start(self.server.server_port, body.get("account", ""),
+                                    new_account=body.get("new_account") is True)
+                try:
+                    launched = webbrowser.open(url, new=2)
+                except (OSError, webbrowser.Error):
+                    launched = False
+                if not launched:
+                    CHATGPT.sign_in_failed("Couldn’t open the system browser. Check your default browser.")
+                payload = CHATGPT.status()
+            elif self.path == "/api/chatgpt/select":
+                payload = CHATGPT.select(body["account"])
+            elif self.path == "/api/chatgpt/sign-out":
+                payload = CHATGPT.sign_out()
             else:
                 self.respond(HTTPStatus.NOT_FOUND, {"error": "Page not found."})
                 return
@@ -260,6 +329,8 @@ class PracticeRoom(BaseHTTPRequestHandler):
             self.respond(HTTPStatus.BAD_REQUEST, {"error": f"Invalid request. {exc}"})
         except CoachError as exc:
             self.respond(HTTPStatus.BAD_GATEWAY, {"error": str(exc)})
+        except ChatGPTError as exc:
+            self.chatgpt_error(exc)
         except OSError:
             self.respond(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Couldn’t save your changes on this computer."})
 
