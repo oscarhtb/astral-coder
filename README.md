@@ -35,9 +35,16 @@ Search `questions.json` by problem name or ID, filter by rating, or shuffle the 
 Open **Model setup** in the Astral coach panel, choose a provider and model, and click **Connect model**. Enter a message in the coach panel and press **Enter** or click **Send**. The coach uses the evaluation rules in `AGENTS.md`, and conversations are saved per problem in the current browser.
 
 - **Ollama** lists installed models while the [Ollama app](https://ollama.com/download) is running. For example, install a local chat model with `ollama pull qwen2.5-coder:1.5b`, then click **Refresh model list**.
-- **OpenAI** accepts a model ID and an [OpenAI API key](https://platform.openai.com/api-keys) in the setup dialog. Sending a message uses the [OpenAI Responses API](https://platform.openai.com/docs/api-reference/responses/create). An API key entered in the app stays in server memory until restart.
+- **OpenAI** reads the API key from `ASTRAL_CODER_API_KEY` by default. In **Model setup → OpenAI**, choose **Environment variable** and enter a different variable name if needed. If you set `ASTRAL_CODER_API_KEY_VAR` before launching the server, that name takes precedence at startup. Existing setups using `OPENAI_API_KEY` still work when the default variable is unset. You can also paste an [OpenAI API key](https://platform.openai.com/api-keys) into server memory for the current session. Sending a message uses the [OpenAI Responses API](https://platform.openai.com/docs/api-reference/responses/create).
 
-The app saves the provider and model in the ignored `.astral-coach.json` file. For terminal setup, `OPENAI_API_KEY` supplies a key across restarts, and `ASTRAL_OPENAI_MODEL` or `ASTRAL_OLLAMA_MODEL` can set a default before a model is saved in the GUI.
+For example, set the key in PowerShell 7.2 or later and launch the app from that terminal.
+
+```powershell
+$env:ASTRAL_CODER_API_KEY = Read-Host "OpenAI API key" -MaskInput
+python gui_server.py --open
+```
+
+Restart the app from the shell that has the key whenever the environment variable changes. The app saves the provider, model, and variable name in the ignored `.astral-coach.json` file. A saved provider takes precedence over automatic provider selection, so if you already use Ollama, switch to OpenAI in **Model setup**. Set `ASTRAL_OPENAI_MODEL` or `ASTRAL_OLLAMA_MODEL` to choose a default model before a model is saved in the GUI.
 
 ## Codeforces scraper
 

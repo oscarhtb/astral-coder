@@ -185,10 +185,25 @@
         <label class="field">OpenAI model ID
           <input id="openai-model" maxlength="150" autocomplete="off">
         </label>
-        <label class="field">OpenAI API key
-          <input id="openai-key" type="password" maxlength="500" autocomplete="off" placeholder="sk-…">
+        <label class="field">API key source
+          <select id="openai-key-source">
+            <option value="environment">Environment variable</option>
+            <option value="session">Paste a key for this session</option>
+          </select>
         </label>
-        <p>Your key is kept in memory until the app server restarts. OpenAI receives your messages and the problem statement when you send a message. <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">Get an API key ↗</a></p>
+        <div id="openai-environment">
+          <label class="field">Environment variable name
+            <input id="openai-key-variable" autocomplete="off" spellcheck="false" placeholder="ASTRAL_CODER_API_KEY" aria-describedby="openai-environment-help">
+          </label>
+          <p id="openai-environment-help">Set this variable in the environment that starts Astral Coder. Restart the server after changing its value.</p>
+        </div>
+        <div id="openai-session" hidden>
+          <label class="field">OpenAI API key
+            <input id="openai-key" type="password" maxlength="500" autocomplete="off" placeholder="sk-…">
+          </label>
+          <p>Your key is kept in server memory until the app restarts.</p>
+        </div>
+        <p>OpenAI receives your messages and the problem statement when you send a message. <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">Get an API key ↗</a></p>
       </div>
       <p id="coach-dialog-error" class="dialog-error" role="status"></p>
       <button class="button primary" id="connect-coach" type="submit">Connect model</button>

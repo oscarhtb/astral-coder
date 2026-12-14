@@ -413,6 +413,12 @@ function renderConnectButton() {
     (ollama && ($("ollama-model").disabled || !$("ollama-model").value));
 }
 
+function renderKeySource() {
+  const environment = $("openai-key-source").value === "environment";
+  $("openai-environment").hidden = !environment;
+  $("openai-session").hidden = environment;
+}
+
 function selectProvider() {
   const ollama = $("coach-provider").value === "ollama";
   $("ollama-settings").hidden = !ollama;
@@ -430,8 +436,11 @@ function openCoach(payload = null) {
   $("coach-provider").value = state.coach?.provider || "ollama";
   $("openai-model").value = state.coach?.provider === "openai" ?
     state.coach.model : state.coach?.default_openai_model || "gpt-5.4-mini";
+  $("openai-key-variable").value = state.coach?.openai_key_variable || "ASTRAL_CODER_API_KEY";
+  $("openai-key-source").value = state.coach?.has_openai_session_key ? "session" : "environment";
   $("openai-key").value = "";
-  $("openai-key").placeholder = state.coach?.has_openai_key ? "Use the existing API key" : "sk-…";
+  $("openai-key").placeholder = state.coach?.has_openai_session_key ? "Use the existing session key" : "sk-…";
+  renderKeySource();
   $("copy-coach-row").hidden = !payload;
   $("copy-coach-row").open = false;
   $("copy-fallback").hidden = true;
@@ -613,6 +622,7 @@ $("confirm-solution").addEventListener("click", () => {
 $("coach-status").addEventListener("click", () => openCoach());
 $("chat-model").addEventListener("click", () => openCoach());
 $("coach-provider").addEventListener("change", selectProvider);
+$("openai-key-source").addEventListener("change", renderKeySource);
 $("ollama-model").addEventListener("change", renderConnectButton);
 $("refresh-models").addEventListener("click", loadOllamaModels);
 $("coach-dialog").addEventListener("close", () => { $("openai-key").value = ""; });
@@ -621,7 +631,11 @@ $("coach-form").addEventListener("submit", async (event) => {
   if (state.connecting || $("connect-coach").disabled) return;
   const provider = $("coach-provider").value;
   const body = { provider, model: $(provider === "ollama" ? "ollama-model" : "openai-model").value };
-  if (provider === "openai") body.api_key = $("openai-key").value;
+  if (provider === "openai") {
+    body.key_source = $("openai-key-source").value;
+    if (body.key_source === "environment") body.api_key_variable = $("openai-key-variable").value.trim();
+    else body.api_key = $("openai-key").value;
+  }
   state.connecting = true;
   $("coach-provider").disabled = true;
   $("connect-coach").textContent = "Connecting…";
