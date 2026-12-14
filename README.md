@@ -28,7 +28,7 @@ python -m pip install --target codeforces-scraper/vendor -r codeforces-scraper/r
 python gui_server.py --open
 ```
 
-The server listens at [127.0.0.1:8765](http://127.0.0.1:8765/). Use `--port 8766` if that port is busy. The catalog and the bundled Watermelon exercise run with Python alone. The scraper packages enable live statements. If a statement fails to load, open it on Codeforces and use **Paste statement** in the practice room.
+Open the practice room at [127.0.0.1:8765](http://127.0.0.1:8765/) while the server is running. Use `--port 8766` if that port is busy. The catalog and the bundled Watermelon exercise run with Python alone. The scraper packages enable live statements. If a statement fails to load, open it on Codeforces and use **Paste statement** in the practice room.
 
 Search `questions.json` by problem name or ID, filter by rating, or shuffle the matching problems. You can also open a Codeforces contest, problemset, or gym link directly. The browser saves approach drafts and pasted statements locally. **Mark solved** records progress in `solved.txt` using the existing `4A - done` format.
 

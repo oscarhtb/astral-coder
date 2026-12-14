@@ -795,10 +795,15 @@ $("copy-coach").addEventListener("click", async () => {
   }
 });
 
-loadLibrary();
-selectProblem("4A").catch((error) => { $("workspace-status").textContent = error.message; });
-request("/api/coach").then((config) => {
-  state.coach = config;
-  renderCoachStatus();
-  renderChat();
-}).catch((error) => { $("workspace-status").textContent = error.message; });
+if (location.protocol === "file:") {
+  const launch = $("file-launch");
+  for (const page of document.body.children) page.hidden = page !== launch;
+} else {
+  loadLibrary();
+  selectProblem("4A").catch((error) => { $("workspace-status").textContent = error.message; });
+  request("/api/coach").then((config) => {
+    state.coach = config;
+    renderCoachStatus();
+    renderChat();
+  }).catch((error) => { $("workspace-status").textContent = error.message; });
+}

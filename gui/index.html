@@ -5,10 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111115">
   <title>Astral Coder · Practice Room</title>
-  <link rel="stylesheet" href="/app.css">
-  <script src="/app.js" defer></script>
+  <link rel="stylesheet" href="./app.css">
+  <script src="./app.js" defer></script>
 </head>
 <body>
+  <main class="auth-return card" id="file-launch" hidden>
+    <h1>Open Astral Coder</h1>
+    <p>The practice room runs on a local Python server.</p>
+    <a class="button primary" href="http://127.0.0.1:8765/">Open the practice room</a>
+    <p>To start the server, run <code>python gui_server.py --open</code> from the Astral Coder repository folder.</p>
+  </main>
   <header class="topbar">
     <a class="brand" href="/" aria-label="Astral Coder home">
       <span class="brand-mark" aria-hidden="true">✦</span>
