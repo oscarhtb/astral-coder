@@ -70,20 +70,11 @@
       <button class="button open-link" id="open-link" type="button"><span aria-hidden="true">＋</span> Open by link or ID</button>
     </aside>
 
-    <main class="workspace">
-      <section class="hero" aria-labelledby="page-title">
-        <div class="orbit-art" aria-hidden="true">
-          <i class="orbit orbit-one"></i><i class="orbit orbit-two"></i><i class="orbit orbit-three"></i>
-          <i class="orbital-core"></i><i class="orbital-moon"></i>
-          <span class="star star-one">✦</span><span class="star star-two">✧</span><span class="star star-three">✦</span>
-        </div>
-        <div class="hero-copy">
-          <h1 id="page-title">Practice room<span>.</span></h1>
-          <p>Pick a problem, explain your logic, and get feedback.</p>
-          <a class="mobile-library" href="#library-title">Browse problems ↓</a>
-        </div>
-      </section>
-
+    <main class="workspace" id="workspace" aria-label="Practice room">
+      <nav class="workspace-links" aria-label="Workspace shortcuts">
+        <a href="#approach-title">Jump to chat ↓</a>
+        <a class="mobile-library" href="#library-title">Browse problems ↓</a>
+      </nav>
       <div class="workbench">
         <section class="card problem-card" aria-labelledby="problem-title">
           <div class="problem-heading">
@@ -243,17 +234,6 @@
       <textarea id="copy-fallback" aria-label="Coach request to copy" rows="7" readonly hidden></textarea>
       <p id="copy-coach-status" class="dialog-error" role="status"></p>
     </details>
-  </dialog>
-
-  <dialog id="chatgpt-welcome-dialog" aria-labelledby="chatgpt-welcome-title">
-    <form method="dialog">
-      <div class="dialog-heading"><h2 id="chatgpt-welcome-title">You’re using your ChatGPT plan</h2></div>
-      <p>Eligible messages in Astral Coder draw from your ChatGPT plan. You can review app usage and limits in ChatGPT.</p>
-      <div class="auth-actions">
-        <button class="button primary" autofocus>Got it</button>
-        <a class="button" href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Manage usage ↗</a>
-      </div>
-    </form>
   </dialog>
 
   <dialog id="solution-dialog" aria-labelledby="solution-title">

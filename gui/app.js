@@ -76,7 +76,7 @@ function renderLibrary() {
     button.append(title, meta);
     button.addEventListener("click", () => {
       selectProblem(problem.id, { metadata: problem });
-      if (matchMedia("(max-width: 620px)").matches) $("page-title").scrollIntoView();
+      if (matchMedia("(max-width: 620px)").matches) $("workspace").scrollIntoView();
     });
     list.append(button);
   }
@@ -657,7 +657,7 @@ $("shuffle").addEventListener("click", async () => {
   try {
     const { problems: [problem] } = await request(`/api/catalog?${params}`);
     if (problem) selectProblem(problem.id, { metadata: problem });
-    if (problem && matchMedia("(max-width: 620px)").matches) $("page-title").scrollIntoView();
+    if (problem && matchMedia("(max-width: 620px)").matches) $("workspace").scrollIntoView();
   } catch (error) {
     $("workspace-status").textContent = error.message;
   }
@@ -703,7 +703,7 @@ $("link-form").addEventListener("submit", async (event) => {
   try {
     const opened = await selectProblem($("reference").value);
     if (opened && $("link-dialog").open) $("link-dialog").close();
-    if (opened && matchMedia("(max-width: 620px)").matches) $("page-title").scrollIntoView();
+    if (opened && matchMedia("(max-width: 620px)").matches) $("workspace").scrollIntoView();
   } catch (error) {
     $("link-error").textContent = error.message;
   } finally {
@@ -782,12 +782,7 @@ $("coach-form").addEventListener("submit", async (event) => {
     if (state.problem) state.chatErrors.delete(state.problem.id);
     renderChat();
     $("coach-dialog").close();
-    if (provider === "chatgpt" && !readLocal("welcome", "chatgpt")) {
-      writeLocal("welcome", "chatgpt", "seen");
-      $("chatgpt-welcome-dialog").showModal();
-    } else {
-      $("approach").focus({ preventScroll: true });
-    }
+    $("approach").focus({ preventScroll: true });
   } catch (error) {
     $("coach-dialog-error").textContent = error.message;
   } finally {
@@ -822,6 +817,7 @@ $("copy-coach").addEventListener("click", async () => {
 if (location.protocol === "file:") {
   const launch = $("file-launch");
   for (const page of document.body.children) page.hidden = page !== launch;
+  location.replace(launch.querySelector("a").href);
 } else {
   loadLibrary();
   selectProblem("4A").catch((error) => { $("workspace-status").textContent = error.message; });
