@@ -4,6 +4,7 @@ import argparse
 import json
 import random
 import re
+import socket
 import sys
 import webbrowser
 from dataclasses import asdict
@@ -16,19 +17,27 @@ from tempfile import NamedTemporaryFile
 from threading import Lock
 from urllib.parse import parse_qs, urlsplit
 
-from coach import Coach, CoachError, ollama_models
-from chatgpt_plan import ChatGPTError, ChatGPTPlan
-from fetch import load_problemset
+if __package__:
+    from .chatgpt_plan import ChatGPTError, ChatGPTPlan
+    from .coach import Coach, CoachError, ollama_models
+    from .fetch import load_problemset
+else:
+    from chatgpt_plan import ChatGPTError, ChatGPTPlan
+    from coach import Coach, CoachError, ollama_models
+    from fetch import load_problemset
 
 ROOT = Path(__file__).resolve().parent
 SCRAPER = ROOT / "codeforces-scraper"
 sys.path[:0] = [str(ROOT / ".vendor"), str(SCRAPER), str(SCRAPER / "vendor")]
 from cf_urls import build_fetch_url, parse_problem_url
 
-SOLVED_PATH = ROOT / "solved.txt"
-SOLVED_LOCK = Lock()
 CHATGPT = ChatGPTPlan()
-COACH = Coach(ROOT / ".astral-coach.json", ROOT / "AGENTS.md", CHATGPT)
+# Keep existing progress in editable checkouts and out of site-packages in installed copies.
+STATE_DIR = ROOT if (ROOT / "pyproject.toml").is_file() else CHATGPT.path.parent
+SOLVED_PATH = STATE_DIR / "solved.txt"
+SOLVED_LOCK = Lock()
+COACH = Coach(STATE_DIR / ".astral-coach.json", ROOT / "AGENTS.md", CHATGPT)
+DEFAULT_PORT = 8765
 ID_PATTERN = r"(?:(gym)/)?(\d+)([A-Z]\d*|/\d+)"
 PROBLEM_ID = re.compile(ID_PATTERN, re.I)
 SOLVED_ENTRY = re.compile(rf"\s*({ID_PATTERN})\s*-\s*done\s*", re.I)
@@ -114,6 +123,7 @@ def update_solved(key, done):
         updated = [*lines, f"{key} - done"] if done else [
             line for line in lines if solved_id(line) != key
         ]
+        SOLVED_PATH.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with NamedTemporaryFile(mode="w", encoding="utf-8", dir=SOLVED_PATH.parent,
                                 delete=False) as handle:
             temporary = Path(handle.name)
@@ -339,21 +349,49 @@ class PracticeRoom(BaseHTTPRequestHandler):
             self.respond(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Couldn’t save your changes on this computer."})
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--open", action="store_true", help="Open the practice room in a browser.")
-    args = parser.parse_args()
-    with ThreadingHTTPServer(("127.0.0.1", args.port), PracticeRoom) as server:
+class PracticeRoomServer(ThreadingHTTPServer):
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            # Windows can let two servers bind the same port with SO_REUSEADDR.
+            self.allow_reuse_address = False
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def serve(port, *, open_browser):
+    try:
+        server = PracticeRoomServer(("127.0.0.1", port), PracticeRoom)
+    except (OSError, OverflowError) as exc:
+        print(f"Could not start Astral Coder on port {port}: {exc}", file=sys.stderr)
+        print("Choose a different port with --port.", file=sys.stderr)
+        return 1
+    with server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"Astral Coder is ready at {url}", flush=True)
-        if args.open:
-            webbrowser.open(url)
         try:
+            if open_browser:
+                webbrowser.open(url)
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+    return 0
+
+
+def cli():
+    parser = argparse.ArgumentParser(prog="astral-coder", description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    activate = commands.add_parser("activate", help="Start the practice room and open the browser.")
+    activate.add_argument("--port", type=int, default=DEFAULT_PORT)
+    return serve(parser.parse_args().port, open_browser=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    parser.add_argument("--open", action="store_true", help="Open the practice room in a browser.")
+    args = parser.parse_args()
+    return serve(args.port, open_browser=args.open)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

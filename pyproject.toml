@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=66.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "astral-coder"
+version = "0.1.0"
+description = "A local practice room for competitive programming"
+readme = "README.md"
+requires-python = ">=3.10"
+dynamic = ["optional-dependencies"]
+
+[project.scripts]
+astral-coder = "astral_coder.gui_server:cli"
+
+[tool.setuptools]
+packages = ["astral_coder"]
+include-package-data = false
+
+[tool.setuptools.package-dir]
+astral_coder = "."
+
+[tool.setuptools.package-data]
+astral_coder = ["AGENTS.md", "questions.json", "gui/*.html", "gui/*.css", "gui/*.js", "codeforces-scraper/*.py"]
+
+[tool.setuptools.dynamic.optional-dependencies]
+codeforces = { file = "codeforces-scraper/requirements.txt" }
+chatgpt = { file = "requirements-chatgpt.txt" }

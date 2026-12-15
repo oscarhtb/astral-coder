@@ -200,6 +200,7 @@ class Coach:
                 raise CoachError("Can’t reach OpenAI. Check your connection and try again.") from exc
 
         with self.lock:
+            self.settings_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             with NamedTemporaryFile(mode="w", encoding="utf-8", dir=self.settings_path.parent,
                                     delete=False) as handle:
                 temporary = Path(handle.name)
