@@ -19,20 +19,48 @@ At evaluation, the agent can:
 - Say that the solution is right, but is lacking information. And tell exactly at which part of the solution is the gap at.
 - Ask for implementation details, if the code implementation of a part of the problem is not trivial, the agent will ask for the user at natural language how would the user approach the code writing.
 
-## Graphical interface
+## Open the GUI
 
-Run the following from the cloned repository with Python 3.10 or newer.
+You’ll need Git and Python 3.10 or newer. Clone the repository and enter its folder.
 
 ```sh
+git clone https://github.com/oscarhtb/astral-coder.git
+cd astral-coder
+```
+
+### Install the launcher
+
+**Windows (PowerShell)**
+
+```powershell
 python -m pip install --user -e ".[codeforces,chatgpt]"
+```
+
+If your Python launcher is `py`, use it in place of `python`. If `pip` reports that its Scripts directory is outside your `PATH`, add that directory to your user `PATH` and open a new terminal. Omit `--user` if you already have a virtual environment active.
+
+**Linux**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[codeforces,chatgpt]"
+```
+
+If `venv` reports that `ensurepip` is missing, install your distribution’s Python virtual environment package and rerun the Linux commands. In a new Linux terminal, activate the same virtual environment before using the launcher.
+
+The `codeforces` extra enables live problem statements, and `chatgpt` enables ChatGPT sign-in. For the basic GUI and bundled Watermelon exercise, you can install with `-e .` in place of `-e ".[codeforces,chatgpt]"`.
+
+### Launch the GUI
+
+```sh
 astral-coder activate
 ```
 
-If `pip` reports that its script directory is outside your `PATH`, add that directory and open a new terminal. Omit `--user` if you are installing in an active virtual environment.
+Once the launcher is on your `PATH`, run it from any directory. It starts a local server and opens the practice room in your browser. If the browser doesn’t open automatically, go to [127.0.0.1:8765](http://127.0.0.1:8765/). Keep the terminal open while you use the GUI and press **Ctrl+C** to stop the server. If port `8765` is busy, run `astral-coder activate --port 8766` and use the URL printed in the terminal.
 
-After installation, run `astral-coder activate` from any directory. It opens the practice room at [127.0.0.1:8765](http://127.0.0.1:8765/). Keep the terminal open while you use the app and press **Ctrl+C** to stop it. Use `astral-coder activate --port 8766` to choose a different port.
+To open the GUI without installing the launcher, run `python gui_server.py --open` from the repository root. Use `python3` on Linux if `python` is unavailable. For live statements with this setup, run `python -m pip install --target codeforces-scraper/vendor -r codeforces-scraper/requirements.txt`. If a statement fails to load, open it on Codeforces and use **Paste statement** in the practice room.
 
-You can also run `python gui_server.py --open` from the repository root. The catalog and the bundled Watermelon exercise run with Python alone. For live statements when running without the install above, run `python -m pip install --target codeforces-scraper/vendor -r codeforces-scraper/requirements.txt`. If a statement fails to load, open it on Codeforces and use **Paste statement** in the practice room.
+### Practice with the coach
 
 Search `questions.json` by problem name or ID, filter by rating, or shuffle the matching problems. You can also open a Codeforces contest, problemset, or gym link directly. The browser saves approach drafts and pasted statements locally. **Mark solved** records progress in `solved.txt` using the existing `4A - done` format.
 
