@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111115">
+  <title>Astral Coder · Practice Room</title>
+  <link rel="stylesheet" href="./app.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <main class="auth-return card" id="file-launch" hidden>
+    <h1>Open Astral Coder</h1>
+    <p>The practice room runs on a local Python server.</p>
+    <a class="button primary" href="http://127.0.0.1:8765/">Open the practice room</a>
+    <p>To start the server, run <code>python gui_server.py --open</code> from the Astral Coder repository folder.</p>
+  </main>
+  <div class="layout">
+    <header class="topbar">
+      <div class="brand-group">
+        <a class="brand" href="/" aria-label="Astral Coder home">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <span>Astral<span class="brand-light"> Coder</span></span>
+        </a>
+        <button class="button library-toggle" id="library-toggle" type="button" aria-expanded="true"
+                aria-controls="library" aria-label="Hide problem library" title="Hide problem library">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 8H2m5-5L2 8l5 5"/>
+          </svg>
+        </button>
+      </div>
+      <a class="jump-link" href="#coach">Chat ↓</a>
+      <button class="solved-total" id="open-solved" type="button">
+        <span class="solved-icon" aria-hidden="true">✓</span> <span id="solved-count">0</span> solved
+      </button>
+    </header>
+    <aside class="library" id="library" aria-labelledby="library-title">
+      <div class="library-intro">
+        <h2 id="library-title">Problem library</h2>
+        <p id="catalog-size">Codeforces problemset</p>
+      </div>
+      <label class="search">
+        <span class="search-icon" aria-hidden="true"></span>
+        <input id="search" type="search" aria-label="Search problems by name or ID" placeholder="Search name or ID" autocomplete="off">
+        <kbd aria-hidden="true">/</kbd>
+      </label>
+      <div class="filters">
+        <label class="select-wrap">
+          <span class="sr-only">Rating range</span>
+          <select id="rating">
+            <option value="">All ratings</option>
+            <option value="800-1000">800–1000</option>
+            <option value="1100-1400">1100–1400</option>
+            <option value="1500-1800">1500–1800</option>
+            <option value="1900-2300">1900–2300</option>
+            <option value="2400-10000">2400+</option>
+          </select>
+        </label>
+        <button class="button shuffle" id="shuffle" type="button"><span aria-hidden="true">⤨</span> Shuffle</button>
+      </div>
+      <div class="library-tabs" aria-label="Problem view">
+        <button type="button" id="view-all" aria-pressed="true">All problems</button>
+        <button type="button" id="view-solved" aria-pressed="false">Solved</button>
+      </div>
+      <div class="problem-list" id="problem-list" aria-busy="true" aria-label="Problems"></div>
+      <div class="pagination">
+        <p id="list-count" role="status"></p>
+        <div class="page-buttons">
+          <button class="button page-button" type="button" id="previous" aria-label="Previous page">‹</button>
+          <button class="button page-button" type="button" id="next" aria-label="Next page">›</button>
+        </div>
+      </div>
+      <button class="button open-link" id="open-link" type="button"><span aria-hidden="true">＋</span> Open by link or ID</button>
+    </aside>
+
+    <main class="problem-card" id="workspace" aria-labelledby="problem-title">
+      <div class="problem-heading">
+        <div class="problem-top">
+          <div class="badges"><span class="badge problem-id" id="problem-id">4A</span><span class="badge rating-badge" id="problem-rating">800</span></div>
+          <a class="source-link" id="source-link" href="https://codeforces.com/contest/4/problem/A" target="_blank" rel="noopener noreferrer">Codeforces <span aria-hidden="true">↗</span></a>
+        </div>
+        <h2 id="problem-title">Watermelon</h2>
+        <div class="limits" id="limits"></div>
+      </div>
+      <div class="statement-tabs" aria-label="Problem details">
+        <button type="button" id="tab-statement" aria-controls="statement-panel" aria-pressed="true">Statement</button>
+        <button type="button" id="tab-examples" aria-controls="examples-panel" aria-pressed="false">Examples <span id="example-count">1</span></button>
+      </div>
+      <div class="problem-content">
+        <div id="statement-panel" aria-labelledby="tab-statement"></div>
+        <div id="examples-panel" aria-labelledby="tab-examples" hidden></div>
+      </div>
+      <div class="problem-footer">
+        <div id="statement-actions"></div>
+        <button class="button mark-solved" id="mark-solved" type="button" aria-pressed="false"><span aria-hidden="true">✓</span> <span id="mark-label">Mark solved</span></button>
+      </div>
+      <p id="workspace-status" class="workspace-status" role="status"></p>
+    </main>
+
+    <section class="approach-card" id="coach" aria-labelledby="approach-title">
+      <div class="coach-heading">
+        <span class="coach-icon" aria-hidden="true">✦</span>
+        <h2 id="approach-title">Astral coach</h2>
+        <a class="jump-link" href="#workspace">Problem ↑</a>
+        <a id="coach-plan-usage" href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer"
+           aria-label="Using ChatGPT plan, manage usage" title="Using ChatGPT plan · Manage usage" hidden>ChatGPT plan ↗</a>
+        <button class="button chat-model" id="chat-model" type="button">
+          <span class="status-dot" aria-hidden="true"></span><span id="coach-label">Model setup</span>
+        </button>
+      </div>
+      <div id="chat-thread" class="chat-thread" role="log" aria-label="Coach conversation" tabindex="0"></div>
+      <p id="chat-error" class="chat-error" role="status" hidden></p>
+      <form id="review-form">
+        <label class="sr-only" for="approach">Message the coach</label>
+        <div class="editor">
+          <textarea id="approach" rows="2" maxlength="6000" placeholder="Message the coach…" aria-describedby="approach-help"></textarea>
+          <div class="editor-footer">
+            <div class="coach-tools">
+              <button class="button" id="hint" type="button"><span class="hint-icon" aria-hidden="true">✧</span> Get a hint</button>
+              <button class="button" id="solution" type="button"><span class="code-icon" aria-hidden="true">&lt;/&gt;</span> Show solution</button>
+            </div>
+            <span class="sr-only" id="approach-help">Enter to send · Shift+Enter for a new line</span>
+            <button type="submit" class="button primary send-button" id="review">Send <span aria-hidden="true">↑</span></button>
+          </div>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <dialog id="link-dialog" aria-labelledby="link-title">
+    <form id="link-form">
+      <div class="dialog-heading">
+        <h2 id="link-title">Open a problem</h2>
+        <button class="button close" value="cancel" formmethod="dialog" formnovalidate aria-label="Close">×</button>
+      </div>
+      <label class="field">Codeforces link or problem ID
+        <input id="reference" name="reference" placeholder="https://codeforces.com/problemset/problem/4/A" maxlength="360" autofocus required>
+      </label>
+      <p id="link-error" class="dialog-error" role="alert"></p>
+      <button class="button primary" id="load-link" type="submit">Open problem <span aria-hidden="true">↗</span></button>
+    </form>
+  </dialog>
+
+  <dialog id="paste-dialog" aria-labelledby="paste-title">
+    <form id="paste-form">
+      <div class="dialog-heading">
+        <h2 id="paste-title">Paste the statement</h2>
+        <button class="button close" value="cancel" formmethod="dialog" formnovalidate aria-label="Close">×</button>
+      </div>
+      <label class="field">Problem text
+        <textarea id="pasted-statement" rows="8" maxlength="36000" required></textarea>
+      </label>
+      <button class="button primary" type="submit">Use statement</button>
+    </form>
+  </dialog>
+
+  <dialog id="coach-dialog" aria-labelledby="coach-dialog-title">
+    <div class="dialog-heading">
+      <h2 id="coach-dialog-title">Connect a model</h2>
+      <form method="dialog"><button class="button close" aria-label="Close">×</button></form>
+    </div>
+    <p id="coach-dialog-status"></p>
+    <form id="coach-form" method="dialog">
+      <label class="field">Provider
+        <select id="coach-provider">
+          <option value="chatgpt">ChatGPT · use your plan</option>
+          <option value="ollama">Ollama · on this computer</option>
+          <option value="openai">OpenAI · API key</option>
+        </select>
+      </label>
+      <div id="chatgpt-settings" hidden>
+        <p>Sign in with ChatGPT and allow Astral Coder to use your plan for eligible messages.</p>
+        <label class="field" id="chatgpt-account-field" hidden>ChatGPT account
+          <select id="chatgpt-account"></select>
+        </label>
+        <div class="auth-actions">
+          <button class="button chatgpt-sign-in" id="chatgpt-sign-in" type="button" data-oai-siwc-button>Continue with ChatGPT</button>
+          <a class="button chatgpt-sign-in" id="chatgpt-open-sign-in" target="_blank" rel="noopener noreferrer" hidden>Open ChatGPT sign-in</a>
+          <button class="button" id="chatgpt-cancel" type="button" hidden>Cancel sign-in</button>
+          <button class="button" id="chatgpt-add-account" type="button" hidden>Add account</button>
+          <button class="button" id="chatgpt-sign-out" type="button" hidden>Sign out</button>
+        </div>
+        <p id="chatgpt-status" class="model-note" role="status"></p>
+        <label class="field" id="chatgpt-model-field" hidden>ChatGPT model
+          <select id="chatgpt-model"></select>
+        </label>
+        <p><a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Manage usage ↗</a></p>
+      </div>
+      <div id="ollama-settings">
+        <label class="field">Installed Ollama model
+          <select id="ollama-model"></select>
+        </label>
+        <button class="button refresh-models" id="refresh-models" type="button">Refresh model list</button>
+        <p id="ollama-model-status" class="model-note" role="status"></p>
+        <p id="ollama-install" hidden><a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">Get Ollama ↗</a></p>
+      </div>
+      <div id="openai-settings" hidden>
+        <label class="field">OpenAI model ID
+          <input id="openai-model" maxlength="150" autocomplete="off">
+        </label>
+        <label class="field">API key source
+          <select id="openai-key-source">
+            <option value="environment">Environment variable</option>
+            <option value="session">Paste a key for this session</option>
+          </select>
+        </label>
+        <div id="openai-environment">
+          <label class="field">Environment variable name
+            <input id="openai-key-variable" autocomplete="off" spellcheck="false" placeholder="ASTRAL_CODER_API_KEY" aria-describedby="openai-environment-help">
+          </label>
+          <p id="openai-environment-help">Set this variable in the environment that starts Astral Coder. Restart the server after changing its value.</p>
+        </div>
+        <div id="openai-session" hidden>
+          <label class="field">OpenAI API key
+            <input id="openai-key" type="password" maxlength="500" autocomplete="off" placeholder="sk-…">
+          </label>
+          <p>Your key is kept in server memory until the app restarts.</p>
+        </div>
+        <p>OpenAI receives your messages and the problem statement when you send a message. <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">Get an API key ↗</a></p>
+      </div>
+      <p id="coach-dialog-error" class="dialog-error" role="status"></p>
+      <button class="button primary" id="connect-coach" type="submit">Connect model</button>
+    </form>
+    <details id="copy-coach-row" class="copy-coach-row" hidden>
+      <summary>Use another assistant</summary>
+      <button class="button" id="copy-coach" type="button">Copy coach request</button>
+      <textarea id="copy-fallback" aria-label="Coach request to copy" rows="7" readonly hidden></textarea>
+      <p id="copy-coach-status" class="dialog-error" role="status"></p>
+    </details>
+  </dialog>
+
+  <dialog id="solution-dialog" aria-labelledby="solution-title">
+    <div class="dialog-heading">
+      <h2 id="solution-title">Reveal the solution?</h2>
+      <form method="dialog"><button class="button close" aria-label="Close">×</button></form>
+    </div>
+    <p>The coach will explain the full algorithm and show an implementation.</p>
+    <button class="button primary" id="confirm-solution" type="button">Show solution</button>
+  </dialog>
+</body>
+</html>

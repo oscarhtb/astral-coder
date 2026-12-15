@@ -10,8 +10,13 @@ __pycache__/
 *$py.class
 .venv/
 venv/
+build/
+dist/
+*.egg-info/
+.vendor/
 .env
 .env.*
+.astral-coach.json
 
 # OS / editor
 .DS_Store
