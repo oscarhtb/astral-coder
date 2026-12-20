@@ -18,10 +18,12 @@ from threading import Lock
 from urllib.parse import parse_qs, urlsplit
 
 if __package__:
+    from .antigravity import Antigravity, AntigravityError
     from .chatgpt_plan import ChatGPTError, ChatGPTPlan
     from .coach import Coach, CoachError, ollama_models
     from .fetch import load_problemset
 else:
+    from antigravity import Antigravity, AntigravityError
     from chatgpt_plan import ChatGPTError, ChatGPTPlan
     from coach import Coach, CoachError, ollama_models
     from fetch import load_problemset
@@ -32,11 +34,12 @@ sys.path[:0] = [str(ROOT / ".vendor"), str(SCRAPER), str(SCRAPER / "vendor")]
 from cf_urls import build_fetch_url, parse_problem_url
 
 CHATGPT = ChatGPTPlan()
+ANTIGRAVITY = Antigravity(CHATGPT.path.parent / "antigravity")
 # Keep existing progress in editable checkouts and out of site-packages in installed copies.
 STATE_DIR = ROOT if (ROOT / "pyproject.toml").is_file() else CHATGPT.path.parent
 SOLVED_PATH = STATE_DIR / "solved.txt"
 SOLVED_LOCK = Lock()
-COACH = Coach(STATE_DIR / ".astral-coach.json", ROOT / "AGENTS.md", CHATGPT)
+COACH = Coach(STATE_DIR / ".astral-coach.json", ROOT / "AGENTS.md", CHATGPT, ANTIGRAVITY)
 DEFAULT_PORT = 8765
 ID_PATTERN = r"(?:(gym)/)?(\d+)([A-Z]\d*|/\d+)"
 PROBLEM_ID = re.compile(ID_PATTERN, re.I)
@@ -290,6 +293,8 @@ class PracticeRoom(BaseHTTPRequestHandler):
             elif url.path == "/api/chatgpt/models":
                 client = CHATGPT.status()["selected"]
                 payload = {"account": client, "models": CHATGPT.models(client)}
+            elif url.path == "/api/antigravity":
+                payload = ANTIGRAVITY.status(refresh=params.get("refresh") == "1")
             else:
                 self.respond(HTTPStatus.NOT_FOUND, {"error": "Page not found."})
                 return
@@ -335,6 +340,11 @@ class PracticeRoom(BaseHTTPRequestHandler):
                 payload = CHATGPT.select(body["account"])
             elif self.path == "/api/chatgpt/sign-out":
                 payload = CHATGPT.sign_out()
+            elif self.path == "/api/antigravity/sign-in":
+                payload = ANTIGRAVITY.sign_in()
+            elif self.path == "/api/antigravity/cancel":
+                ANTIGRAVITY.cancel()
+                payload = ANTIGRAVITY.status()
             else:
                 self.respond(HTTPStatus.NOT_FOUND, {"error": "Page not found."})
                 return
@@ -345,6 +355,8 @@ class PracticeRoom(BaseHTTPRequestHandler):
             self.respond(HTTPStatus.BAD_GATEWAY, {"error": str(exc)})
         except ChatGPTError as exc:
             self.chatgpt_error(exc)
+        except AntigravityError as exc:
+            self.respond(HTTPStatus.BAD_GATEWAY, {"error": str(exc), "code": exc.code})
         except OSError:
             self.respond(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Couldn’t save your changes on this computer."})
 
@@ -374,6 +386,8 @@ def serve(port, *, open_browser):
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            ANTIGRAVITY.cancel(wait=True)
     return 0
 
 

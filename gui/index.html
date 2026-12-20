@@ -164,6 +164,7 @@
       <label class="field">Provider
         <select id="coach-provider">
           <option value="chatgpt">ChatGPT · use your plan</option>
+          <option value="antigravity">Antigravity · use your Google plan</option>
           <option value="ollama">Ollama · on this computer</option>
           <option value="openai">OpenAI · API key</option>
         </select>
@@ -185,6 +186,19 @@
           <select id="chatgpt-model"></select>
         </label>
         <p><a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Manage usage ↗</a></p>
+      </div>
+      <div id="antigravity-settings" hidden>
+        <p>Use your Google Account’s Antigravity quota. The local Antigravity CLI handles sign-in.</p>
+        <div class="auth-actions">
+          <button class="button chatgpt-sign-in" id="antigravity-sign-in" type="button" hidden>Continue with Google</button>
+          <button class="button" id="antigravity-cancel" type="button" hidden>Cancel sign-in</button>
+          <button class="button" id="antigravity-refresh" type="button" hidden>Check again</button>
+        </div>
+        <p id="antigravity-status" class="model-note" role="status"></p>
+        <p id="antigravity-install" hidden><a href="https://antigravity.google/docs/getting-started/?tab=cli" target="_blank" rel="noopener noreferrer">Install the Antigravity CLI ↗</a></p>
+        <label class="field" id="antigravity-model-field" hidden>Model
+          <select id="antigravity-model"></select>
+        </label>
       </div>
       <div id="ollama-settings">
         <label class="field">Installed Ollama model

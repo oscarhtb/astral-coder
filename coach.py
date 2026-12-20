@@ -89,10 +89,11 @@ def read_history(history):
 
 
 class Coach:
-    def __init__(self, settings_path, protocol_path, chatgpt=None):
+    def __init__(self, settings_path, protocol_path, chatgpt=None, antigravity=None):
         self.settings_path = settings_path
         self.protocol_path = protocol_path
         self.chatgpt = chatgpt
+        self.antigravity = antigravity
         self.lock = Lock()
         self.session_key = ""
         try:
@@ -107,7 +108,7 @@ class Coach:
             (name for name in (override, saved_variable) if valid_environment_name(name)),
             DEFAULT_OPENAI_KEY_VARIABLE,
         )
-        if saved.get("provider") in {"openai", "ollama", "chatgpt"} and isinstance(saved.get("model"), str):
+        if saved.get("provider") in {"openai", "ollama", "chatgpt", "antigravity"} and isinstance(saved.get("model"), str):
             self.profile = {"provider": saved["provider"], "model": saved["model"]}
             if saved["provider"] == "chatgpt":
                 self.profile["chatgpt_account"] = saved.get("chatgpt_account")
@@ -135,6 +136,15 @@ class Coach:
         if provider == "chatgpt" and self.chatgpt:
             connection = self.chatgpt.status()
             ready = connection["ready"] and connection["selected"] == profile.get("chatgpt_account")
+        if provider == "antigravity" and self.antigravity:
+            connection = self.antigravity.status()
+            ready = connection["phase"] == "ready"
+            if ready:
+                selected = connection["current_model"] if profile["model"] == "default" else profile["model"]
+                fallback = "Antigravity" if profile["model"] == "default" else profile["model"]
+                profile["model_label"] = next(
+                    (item["label"] for item in connection["models"] if item["id"] == selected), fallback
+                )
         return {
             **profile,
             "ready": ready,
@@ -148,7 +158,7 @@ class Coach:
         provider = body.get("provider")
         model = body.get("model", "").strip()
         new_key = body.get("api_key", "").strip()
-        if provider not in {"openai", "ollama", "chatgpt"}:
+        if provider not in {"openai", "ollama", "chatgpt", "antigravity"}:
             raise ValueError("Choose a coach provider.")
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,149}", model):
             raise ValueError("Enter a valid model name.")
@@ -164,6 +174,14 @@ class Coach:
             if not isinstance(client, str) or model not in {item["id"] for item in self.chatgpt.models(client)}:
                 raise ValueError("Choose a model available to this ChatGPT account.")
             profile["chatgpt_account"] = client
+        elif provider == "antigravity":
+            if not self.antigravity:
+                raise ValueError("Antigravity is unavailable in this server.")
+            connection = self.antigravity.status()
+            if connection["phase"] != "ready":
+                raise ValueError(connection["message"])
+            if model != "default" and model not in {item["id"] for item in connection["models"]}:
+                raise ValueError("Choose a model available to this Antigravity account.")
         elif provider == "ollama":
             names = ollama_models()
             if model not in names and f"{model}:latest" in names:
@@ -252,9 +270,11 @@ class Coach:
             key = self._key() if provider == "openai" else ""
         if provider == "chatgpt" and self.chatgpt:
             return {"answer": self.chatgpt.reply(client, model, instructions, messages)}
+        if provider == "antigravity" and self.antigravity:
+            return {"answer": self.antigravity.reply(model, instructions, messages)}
         if provider == "openai" and not key:
             raise ValueError("The OpenAI key is unavailable. Check the environment variable in Model setup.")
-        if not provider or provider == "chatgpt":
+        if not provider or provider in {"chatgpt", "antigravity"}:
             raise ValueError("Connect a model in coach setup first.")
         try:
             if provider == "ollama":

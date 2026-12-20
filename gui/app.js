@@ -8,6 +8,7 @@ const state = {
   problem: null, solved: new Set(), solvedRevision: 0,
   coach: null, tab: "statement", pendingAction: null, modelRequest: 0, connecting: false,
   chatgpt: null, chatgptRequest: 0, chatgptBusy: false, chatgptPoll: null,
+  antigravity: null, antigravityRequest: 0, antigravityPoll: null, antigravityAutoConnect: false,
   chats: new Map(), sending: new Map(), chatErrors: new Map(), saving: false,
 };
 
@@ -398,12 +399,14 @@ function renderChat() {
 
 function renderCoachStatus() {
   const ready = Boolean(state.coach?.ready);
-  const provider = { ollama: "Ollama", openai: "OpenAI", chatgpt: "ChatGPT" }[state.coach?.provider];
+  const provider = { ollama: "Ollama", openai: "OpenAI", chatgpt: "ChatGPT",
+    antigravity: "Antigravity" }[state.coach?.provider];
   $("coach-plan-usage").hidden = !ready || state.coach.provider !== "chatgpt";
   const chip = $("chat-model");
   chip.classList.toggle("connected", ready);
-  $("coach-label").textContent = ready ? state.coach.model : "Model setup";
-  chip.title = ready ? `${provider} connected · Change model · ${state.coach.model}` : "Connect a chat model";
+  const label = state.coach?.model_label || state.coach?.model;
+  $("coach-label").textContent = ready ? label : "Model setup";
+  chip.title = ready ? `${provider} connected · Change model · ${label}` : "Connect a chat model";
   chip.setAttribute("aria-label", chip.title);
 }
 
@@ -445,9 +448,14 @@ async function loadOllamaModels() {
 
 function renderConnectButton() {
   const provider = $("coach-provider").value;
-  const picker = { ollama: $("ollama-model"), chatgpt: $("chatgpt-model") }[provider];
-  $("connect-coach").hidden = provider === "chatgpt" && !state.chatgpt?.ready;
-  $("connect-coach").disabled = state.connecting || Boolean(picker && (picker.disabled || !picker.value));
+  const picker = { ollama: $("ollama-model"), chatgpt: $("chatgpt-model"),
+    antigravity: $("antigravity-model") }[provider];
+  const button = $("connect-coach");
+  button.hidden = (provider === "chatgpt" && !state.chatgpt?.ready) ||
+    (provider === "antigravity" && state.antigravity?.phase !== "ready");
+  button.disabled = button.hidden || state.connecting || Boolean(picker && (picker.disabled || !picker.value));
+  button.textContent = state.connecting ? "Connecting…" :
+    provider === "antigravity" ? "Use Antigravity" : "Connect model";
 }
 
 function renderKeySource() {
@@ -458,17 +466,84 @@ function renderKeySource() {
 
 function selectProvider() {
   const provider = $("coach-provider").value;
-  for (const option of ["chatgpt", "ollama", "openai"]) {
+  for (const option of ["chatgpt", "antigravity", "ollama", "openai"]) {
     $(`${option}-settings`).hidden = option !== provider;
   }
   $("coach-dialog-error").textContent = "";
   if (provider === "ollama") loadOllamaModels();
+  if (provider === "antigravity") loadAntigravity("refresh");
+  else clearAntigravityPoll();
   if (provider === "chatgpt") loadChatGPT();
   else {
     state.chatgptRequest++;
     clearTimeout(state.chatgptPoll);
   }
   renderConnectButton();
+}
+
+function clearAntigravityPoll() {
+  state.antigravityRequest++;
+  clearTimeout(state.antigravityPoll);
+  state.antigravityAutoConnect = false;
+}
+
+async function loadAntigravity(action = "poll") {
+  const ticket = ++state.antigravityRequest;
+  const current = () => ticket === state.antigravityRequest && $("coach-dialog").open &&
+    $("coach-provider").value === "antigravity";
+  clearTimeout(state.antigravityPoll);
+  const picker = $("antigravity-model");
+  const signIn = $("antigravity-sign-in");
+  const cancel = $("antigravity-cancel");
+  const refresh = $("antigravity-refresh");
+  const status = $("antigravity-status");
+  if (action !== "poll") {
+    state.antigravityAutoConnect = action === "sign-in";
+    state.antigravity = null;
+    signIn.disabled = cancel.disabled = refresh.disabled = picker.disabled = true;
+    status.textContent = action === "sign-in" ? "Opening Google sign-in…" : "Checking Antigravity…";
+    renderConnectButton();
+  }
+  try {
+    const session = action === "sign-in" || action === "cancel" ?
+      await request(`/api/antigravity/${action}`, {}) :
+      await request(action === "refresh" ? "/api/antigravity?refresh=1" : "/api/antigravity");
+    if (!current()) return;
+    state.antigravity = session;
+    const ready = session.phase === "ready";
+    const waiting = session.phase === "waiting";
+    status.textContent = session.message;
+    signIn.hidden = ready || waiting || session.phase === "missing";
+    cancel.hidden = !waiting;
+    refresh.hidden = ready || waiting;
+    $("antigravity-install").hidden = session.phase !== "missing";
+    $("antigravity-model-field").hidden = !ready;
+    signIn.disabled = cancel.disabled = refresh.disabled = false;
+    if (waiting) {
+      state.antigravityPoll = setTimeout(loadAntigravity, 900);
+    } else if (ready) {
+      const saved = state.coach?.provider === "antigravity" ? state.coach.model : "default";
+      picker.replaceChildren(new Option("Antigravity default", "default"),
+        ...session.models.filter((item) => item.id !== "default").map((item) => new Option(item.label, item.id)));
+      picker.value = [...picker.options].some((item) => item.value === saved) ? saved : "default";
+      picker.disabled = false;
+      if (state.antigravityAutoConnect) {
+        state.antigravityAutoConnect = false;
+        renderConnectButton();
+        $("coach-form").requestSubmit();
+      }
+    } else {
+      state.antigravityAutoConnect = false;
+    }
+  } catch (error) {
+    if (!current()) return;
+    status.textContent = error.message;
+    state.antigravityAutoConnect = false;
+    refresh.hidden = refresh.disabled = false;
+    cancel.hidden = true;
+  } finally {
+    if (current()) renderConnectButton();
+  }
 }
 
 async function loadChatGPT() {
@@ -574,7 +649,7 @@ async function chatgptAction(action, body = {}) {
 function openCoach(payload = null) {
   state.pendingAction = payload;
   $("coach-dialog-status").textContent = state.coach?.ready ?
-    `Currently using ${state.coach.model}. Select a model to change it.` :
+    `Currently using ${state.coach.model_label || state.coach.model}. Select a model to change it.` :
     "Choose a provider and model to start chatting in the practice room.";
   $("coach-provider").value = state.coach?.provider || "ollama";
   $("openai-model").value = state.coach?.provider === "openai" ?
@@ -640,6 +715,10 @@ async function runCoach(action) {
       }
     }
   } catch (error) {
+    if (error.code === "antigravity_sign_in_required" && state.coach?.provider === "antigravity") {
+      state.coach.ready = false;
+      renderCoachStatus();
+    }
     state.chatErrors.set(id, error);
   } finally {
     state.sending.delete(id);
@@ -784,10 +863,15 @@ $("chatgpt-sign-out").addEventListener("click", () => chatgptAction("sign-out"))
 $("chatgpt-account").addEventListener("change", () =>
   chatgptAction("select", { account: $("chatgpt-account").value }));
 $("chatgpt-model").addEventListener("change", renderConnectButton);
+$("antigravity-sign-in").addEventListener("click", () => loadAntigravity("sign-in"));
+$("antigravity-cancel").addEventListener("click", () => loadAntigravity("cancel"));
+$("antigravity-refresh").addEventListener("click", () => loadAntigravity("refresh"));
+$("antigravity-model").addEventListener("change", renderConnectButton);
 $("coach-dialog").addEventListener("close", () => {
   $("openai-key").value = "";
   state.chatgptRequest++;
   clearTimeout(state.chatgptPoll);
+  clearAntigravityPoll();
 });
 $("coach-form").addEventListener("submit", async (event) => {
   event.preventDefault();
